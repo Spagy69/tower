@@ -65,7 +65,7 @@ tower/
 ├── TASKS.md              open work and decisions (every session keeps it current)
 ├── .claude/skills/       /bootstrap, /build
 ├── THIRD-PARTY-NOTICES.md  the licenses of what the app and the CLI ship (generated)
-└── .github/              CI, the release workflow, Dependabot
+└── .github/              CI and the release workflow
 ```
 
 ## Documentation

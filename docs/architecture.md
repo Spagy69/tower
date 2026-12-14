@@ -1025,7 +1025,7 @@ its `beforeBuildCommand` makes it. What Tauri needs on Linux to compile is the s
   tower-hub -p tower-flasher -p tower-protocol`.
 - A new `gui` job, matrix `[ubuntu-22.04, macos-latest, windows-latest]`: checkout (pinned SHA,
   `persist-credentials: false`); `actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-  # v7.1.0` (the SHA verified on 2026-12-09; Dependabot moves it) with `node-version: 24`,
+  # v7.1.0` (the SHA verified on 2026-12-09; bumped with the other pins) with `node-version: 24`,
   `cache: npm`, `cache-dependency-path: gui/package-lock.json`; Linux `sudo apt-get install -y
   libwebkit2gtk-4.1-dev librsvg2-dev libudev-dev pkg-config
   patchelf` (perl and make for the vendored OpenSSL are on the runner); dtolnay/rust-toolchain
@@ -1038,8 +1038,8 @@ its `beforeBuildCommand` makes it. What Tauri needs on Linux to compile is the s
 - `audit`: unchanged `cargo-audit` (one lockfile covers Tauri) plus setup-node and `npm audit
   --audit-level=moderate` in `gui/`. Its toolchain grep requires every workflow file to carry
   the pinned `RUST_TOOLCHAIN`: the new `release.yml` must too.
-- Dependabot: `package-ecosystem: npm`, `directory: /gui`, weekly, `cooldown: 7`, a group for
-  minor and patch.
+- Dependabot had an `npm` entry for `/gui` (weekly, `cooldown: 7`, a group for minor and patch)
+  until it was removed (2026-12-12); TASKS.md D28 decides its successor.
 
 ### The `gui/` npm project and `tauri.conf.json`
 
@@ -1141,7 +1141,7 @@ maps into a temporary folder: the packages its sources come from, and Vite, whos
 polyfill has no source) and the static entries (the AppImage's Ubuntu libraries today; Inter, Roboto
 Mono and Lucide with the shell, GT2); output `THIRD-PARTY-NOTICES.md` at the repo root (shipped in
 the app's About and the CLI archives; exempt from the dash rule); `--check` in `just check` and CI,
-so a dependency bump (a Dependabot PR included) regenerates it with `just notices`.
+so a dependency bump (by hand or an update tool's PR) regenerates it with `just notices`.
 
 ## What changes elsewhere, and when
 

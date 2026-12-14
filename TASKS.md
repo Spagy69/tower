@@ -18,6 +18,62 @@ Task status: `open`, `in progress`, `waiting (Dn)` (blocked on a decision), `don
 
 ## In progress
 
+### T36. Graphical interface
+
+Status: in progress (2026-12-08). The GUI's own tasks and decisions live in
+[gui/TASKS.md](gui/TASKS.md) (`GT` / `GD` items); this entry only points there. The
+monorepo-wide parts (the crate split, the workspace, CI and the release line) are T37 and T38.
+
+- [x] Survey of the current tools and the neighbouring projects (tower-bridge, HARDWARIO
+      Playground) (2026-12-08)
+- [x] What the previous generation's Node-RED flows did and what the GUI needs instead:
+      `docs/gui/node-red.md` (2026-12-09)
+- [x] D21: no bundled Node-RED; a core that works on its own, composable and hackable from
+      outside (2026-12-09)
+- [x] The design: `docs/architecture.md` (the crates, the service, the rules engine, the
+      store, the REST API, build and release) and `docs/gui/design.md` (the pages, the dashboard
+      generation, the IPC contract, the phases); D22 to D24 answered (2026-12-09)
+- [ ] T37 (done 2026-12-10), T38 (its build side), then `gui/TASKS.md` GT1 to GT8: GT1 done
+      2026-12-14 (the service, `crates/hub`), GT2 next
+
+## Decisions
+
+- **D28. What keeps the dependencies current now that Dependabot is gone (T26).** The maintainer
+  removed `.github/dependabot.yml` (ea3eab6, 2026-12-12): the organization turns Dependabot off,
+  "dependency updates move to Renovate or a similar tool". What it did: weekly minor and patch
+  PRs for the three Cargo lockfiles, `gui/`'s npm and the pinned Actions, with a 7-day cooldown,
+  the TypeScript majors held for svelte-check; `rust-toolchain.toml` PRs that needed the
+  workflow lines added by hand. Options: (a) Renovate (the GitHub app; `renovate.json` with the
+  cargo, npm and github-actions managers, `minimumReleaseAge: "7 days"` for the cooldown, digest
+  pins with the version comment for the Actions, a regex manager that moves `rust-toolchain.toml`
+  and every workflow's `RUST_TOOLCHAIN` in one PR, groups as before, postcard and the TypeScript
+  majors held); (b) by hand: a T26 round every month or before a release (`cargo update` honouring
+  the cooldown, `npm outdated`, the Actions), with `cargo audit` and `npm audit` in CI catching
+  advisories in between; (c) the organization's tool, whatever it picks. Recommendation: (a), the
+  setup the organization is moving to, configured to keep what Dependabot did plus the toolchain
+  in one PR (which Dependabot could not); (b) until it is in place. Also to settle: whether
+  Dependabot's *security* updates and alerts (a repository setting, not the deleted file;
+  `docs/security-model.md` §4.7 says they are on) stay on; the API does not show it to a
+  non-admin token.
+
+## Tasks
+
+### T39. `node status` right after a reset says "not paired"
+
+Status: open (found 2026-12-10)
+
+**Why.** On a paired `radio_button` node (`0x5a64fba2` on the bench), `tower exec --reset "node
+status"` answers `addr 0x00000000, not paired`, while the same command without `--reset`
+answers `addr 0x5a64fba2, kind button (sleeping), gateway 0xde7726e7`, and the node keeps
+sending uplinks the gateway accepts. Both the installed `tower` and the T38 build give the same
+answer, so it is the firmware: the shell answers before the node has loaded its provisioning
+from EEPROM, which `exec --reset` (it sends right after the boot `Hello`) hits every time. A
+script or a HIL test that checks the pairing after a reset reads the wrong state.
+
+- [ ] Find where `node status` reads the provisioning and when the taf runtime loads it at boot
+- [ ] Load it before the console accepts commands, or answer "starting" until it is loaded
+- [ ] A HIL check: `exec --reset "node status"` on a paired node names its address
+
 ### T38. `gui/` in the workspace, CI and the one release line
 
 Status: in progress (2026-12-10); the build side is done (2026-12-11), what is left waits for the
@@ -43,7 +99,8 @@ and the CLI release together under one tag (D23). The design: `docs/architecture
       and `host-os` tests the host libraries (2026-12-11)
 - [x] CI: the `gui` job (setup-node pinned by SHA, the WebKit packages on ubuntu-22.04, npm
       check / test / test:ui in Chrome and WebKit / notices on Linux, the bundle, clippy and test
-      of `tower-gui` on all three), `audit` adds `npm audit`; Dependabot `npm`. The WebKit smoke
+      of `tower-gui` on all three), `audit` adds `npm audit`; Dependabot `npm` (gone with
+      Dependabot, ea3eab6). The WebKit smoke
       run passes locally too (2026-12-11; CI sees it at the next push)
 - [x] The npm project (`gui/package.json` with tower-bridge's versions, the Vite and Svelte
       configs, `preview.html`, `src/repo.test.ts`, a first `scripts/ui-smoke.ts`) and
@@ -71,23 +128,6 @@ and the CLI release together under one tag (D23). The design: `docs/architecture
       Node check (and `/build`'s `gui` part), `docs/README.md` (2026-12-11)
 - [ ] The maintainer: the `signing` environment with its secrets and variables (listed in the
       design), before the first `v*` tag (D27)
-
-### T36. Graphical interface
-
-Status: in progress (2026-12-08). The GUI's own tasks and decisions live in
-[gui/TASKS.md](gui/TASKS.md) (`GT` / `GD` items); this entry only points there. The
-monorepo-wide parts (the crate split, the workspace, CI and the release line) are T37 and T38.
-
-- [x] Survey of the current tools and the neighbouring projects (tower-bridge, HARDWARIO
-      Playground) (2026-12-08)
-- [x] What the previous generation's Node-RED flows did and what the GUI needs instead:
-      `docs/gui/node-red.md` (2026-12-09)
-- [x] D21: no bundled Node-RED; a core that works on its own, composable and hackable from
-      outside (2026-12-09)
-- [x] The design: `docs/architecture.md` (the crates, the service, the rules engine, the
-      store, the REST API, build and release) and `docs/gui/design.md` (the pages, the dashboard
-      generation, the IPC contract, the phases); D22 to D24 answered (2026-12-09)
-- [ ] T37 (done 2026-12-10), T38, then `gui/TASKS.md` GT1 to GT8
 
 ### T35. Every thermometer of a climate node on MQTT
 
@@ -153,6 +193,26 @@ groundwork stays:**
       `mosquitto_sub -t 'tower/nodes/+/state/temperature/+'` showing every
       thermometer. Then the CLI reinstalled and the boards reflashed: the installed `tower`
       and the boards as they were left are on the tag before T35 (0xbc0f)
+
+### T33. A board that was the gateway loses its node pairing
+
+Status: open (found 2026-11-10)
+
+**Why.** `radio_gateway` keeps its registry format marker at `NS_APP` local `0x00`, and a taf
+node keeps its provisioning (its gateway and key) at the same local. The gateway's boot stamps
+the marker over "another app's record" on purpose (`apps/radio_gateway.rs`), so a node board
+flashed with `radio_gateway` for an hour comes back as a node without its pairing. That cost
+the bench's r1 its pairing with the dongle on 2026-11-10 (it served as the gateway while the
+dongle was away). The registry buckets (`0x10..=0x15`) sit on the thermostat's records
+(`0x10`, `0x11`) in the same way.
+
+**What it takes.** Locals of its own for the gateway (the table of `NS_APP` locals in
+docs/firmware/taf.md gets its rows), or a namespace of its own; no migration (AGENTS.md,
+*Compatibility*): a gateway reflashed across the change reads an empty registry, and its nodes
+are added again (docs/cli/cli.md, *Moving a node key*).
+
+**Done when.** A Core Module flashed with `radio_gateway` and back with its node app is still
+paired, and the reverse (a gateway's registry survives an hour as a node).
 
 ### T32. Flash headroom of `radio_control`
 
@@ -294,10 +354,37 @@ the module).
 **Done when.** `radio_control` on the r2 leaves 4 KB of flash and 100 B above the RAM floor,
 with the strip's timing unchanged on the bench.
 
+### T31. The Climate, CO2 and Relay Modules: what the bench left open
+
+Status: open (needs a PPK2, a second-revision Climate Module, a person at the bench)
+
+T5, T6 and T29 are done on the console, over the radio and in the HIL group
+(docs/firmware/results/2026-11-10.md). Not checked:
+
+- [ ] **Currents** (a PPK2; with T4): the idle floor with each module fitted (datasheet sum:
+      about 2.5 µA for the Climate Module's parts, 30 µA at most for the CO2 Module's sleeping
+      UART bridge, 1 µA for each expander), the charge of a sampling round and of a CO2
+      measurement with its 5 s top-up, and whether the top-up can be shorter.
+- [ ] **The SHT30** of a second-revision Climate Module (`tower::sht30`: from the datasheet,
+      host-tested, never on hardware).
+- [ ] **The relay's contacts**: which one closes for `on` (the driver follows the legacy SDK's
+      `true`), and that every pulse moves them, with a meter; the pulse on a battery supply.
+- [ ] **Unplugging a module while the app runs**: the value leaves the reports (`taf::forget`),
+      the module is found again when it comes back (the CO2 Module after a full charge).
+- [ ] **A baseline correction of the LP8**: asked for after 8 days of uptime.
+- [ ] **T3 with the Dongle and a strip**: `hil/tests/listening.rs` on `us915` (the harness
+      cannot take an r1 as the gateway), and `radio_control` on the hop schedule with a real
+      LED strip running an effect (the strip task rendered throughout the bench runs, with no
+      strip attached: its refill interrupt and the beacon windows were not seen together).
+- [ ] **The LP8's state across a reset**: it is kept in RAM, so a reboot starts the sensor's
+      filter over (as the legacy SDK did). Keeping it in EEPROM would cost a 23-byte record per
+      measurement; once a day, or before a planned reboot, would do.
+
 ### T26. Every component at its latest production version
 
-Status: waiting: the 2026-12-11 round done but for the yanked serde (Dependabot's, below); from
-the first round, the bench and the release dry run still wait
+Status: waiting: the 2026-12-11 round done but for the yanked serde (below); from the first
+round, the bench and the release dry run still wait. Dependabot is gone (the maintainer,
+ea3eab6, 2026-12-12): until D28 names its successor, the rounds are by hand
 
 **The 2026-12-11 round.** Seven Dependabot PRs open, five red (#12, #20, #21, #22, #24 failing;
 #23, #25, #26 green). The maintainer's answers, 2026-12-11:
@@ -334,8 +421,13 @@ the first round, the bench and the release dry run still wait
       Module on `radio_button`, both built on 1.100.1 with sha2 0.11.3; OTA pairing in 4.5 s, one
       SAS on both ends, a queued `set` delivered on the node's next uplink. Pass
 - [ ] serde 1.0.229, in all three lockfiles, was yanked; 1.0.230 (2026-12-08) is inside the
-      cooldown until 2026-12-15, 1.0.228 the newest older one. `cargo audit` only warns. Wait
-      for Dependabot to offer 1.0.230 (the maintainer, 2026-12-11), then take it in all three
+      cooldown until 2026-12-15, 1.0.228 the newest older one. `cargo audit` only warns. The
+      maintainer chose to wait for Dependabot to offer 1.0.230 (2026-12-11); with Dependabot
+      gone, take it by hand in all three after 2026-12-15 (the schema tags must not move:
+      serde is under postcard's derive)
+- [x] Dependabot removed by the maintainer (ea3eab6, 2026-12-12; the organization turns it off):
+      GitHub closed its open PRs the same day (#22, #25, #27, #28, #29); postcard 1.2.0 stays on
+      the "Not taken" list below. Its successor is D28
 
 **The 2026-12-07 round.** `cargo audit` failed on `main` (new advisories since the last green
 run, 2026-11-14) and every Dependabot cargo PR (#16, #17, #18) was red: each moves one lockfile
@@ -375,8 +467,8 @@ flash by 648 B.
       on it; the PRs stay open for postcard alone
 
 **Why.** What the repository pins should be the newest stable release of each thing. Dependabot
-proposes the weekly minor and patch bumps of the three lockfiles and the Actions, but a major
-needs its callers changed, a toolchain bump needs the workflow lines, and some pins it does not
+proposed the weekly minor and patch bumps of the three lockfiles and the Actions until 2026-12-12
+(D28 decides what does it now), but a major needs its callers changed, a toolchain bump needs the workflow lines, and some pins it does not
 see at all. One of them is known to matter: the first embassy-stm32 after 0.6.0 carries the
 unified flash driver (T24), with API changes and our EEPROM workaround to drop.
 
@@ -440,74 +532,6 @@ old), install-action v2.90.3, action-gh-release v3.0.4. To honour the cooldown i
 
 **Done when.** Every pin is at its newest stable release or listed here with the reason it is
 not, the gates and the bench pass, and the release dry run is green on that commit.
-
-## Decisions
-
-(None.)
-
-## Tasks
-
-### T39. `node status` right after a reset says "not paired"
-
-Status: open (found 2026-12-10)
-
-**Why.** On a paired `radio_button` node (`0x5a64fba2` on the bench), `tower exec --reset "node
-status"` answers `addr 0x00000000, not paired`, while the same command without `--reset`
-answers `addr 0x5a64fba2, kind button (sleeping), gateway 0xde7726e7`, and the node keeps
-sending uplinks the gateway accepts. Both the installed `tower` and the T38 build give the same
-answer, so it is the firmware: the shell answers before the node has loaded its provisioning
-from EEPROM, which `exec --reset` (it sends right after the boot `Hello`) hits every time. A
-script or a HIL test that checks the pairing after a reset reads the wrong state.
-
-- [ ] Find where `node status` reads the provisioning and when the taf runtime loads it at boot
-- [ ] Load it before the console accepts commands, or answer "starting" until it is loaded
-- [ ] A HIL check: `exec --reset "node status"` on a paired node names its address
-
-### T33. A board that was the gateway loses its node pairing
-
-Status: open (found 2026-11-10)
-
-**Why.** `radio_gateway` keeps its registry format marker at `NS_APP` local `0x00`, and a taf
-node keeps its provisioning (its gateway and key) at the same local. The gateway's boot stamps
-the marker over "another app's record" on purpose (`apps/radio_gateway.rs`), so a node board
-flashed with `radio_gateway` for an hour comes back as a node without its pairing. That cost
-the bench's r1 its pairing with the dongle on 2026-11-10 (it served as the gateway while the
-dongle was away). The registry buckets (`0x10..=0x15`) sit on the thermostat's records
-(`0x10`, `0x11`) in the same way.
-
-**What it takes.** Locals of its own for the gateway (the table of `NS_APP` locals in
-docs/firmware/taf.md gets its rows), or a namespace of its own; no migration (AGENTS.md,
-*Compatibility*): a gateway reflashed across the change reads an empty registry, and its nodes
-are added again (docs/cli/cli.md, *Moving a node key*).
-
-**Done when.** A Core Module flashed with `radio_gateway` and back with its node app is still
-paired, and the reverse (a gateway's registry survives an hour as a node).
-
-### T31. The Climate, CO2 and Relay Modules: what the bench left open
-
-Status: open (needs a PPK2, a second-revision Climate Module, a person at the bench)
-
-T5, T6 and T29 are done on the console, over the radio and in the HIL group
-(docs/firmware/results/2026-11-10.md). Not checked:
-
-- [ ] **Currents** (a PPK2; with T4): the idle floor with each module fitted (datasheet sum:
-      about 2.5 µA for the Climate Module's parts, 30 µA at most for the CO2 Module's sleeping
-      UART bridge, 1 µA for each expander), the charge of a sampling round and of a CO2
-      measurement with its 5 s top-up, and whether the top-up can be shorter.
-- [ ] **The SHT30** of a second-revision Climate Module (`tower::sht30`: from the datasheet,
-      host-tested, never on hardware).
-- [ ] **The relay's contacts**: which one closes for `on` (the driver follows the legacy SDK's
-      `true`), and that every pulse moves them, with a meter; the pulse on a battery supply.
-- [ ] **Unplugging a module while the app runs**: the value leaves the reports (`taf::forget`),
-      the module is found again when it comes back (the CO2 Module after a full charge).
-- [ ] **A baseline correction of the LP8**: asked for after 8 days of uptime.
-- [ ] **T3 with the Dongle and a strip**: `hil/tests/listening.rs` on `us915` (the harness
-      cannot take an r1 as the gateway), and `radio_control` on the hop schedule with a real
-      LED strip running an effect (the strip task rendered throughout the bench runs, with no
-      strip attached: its refill interrupt and the beacon windows were not seen together).
-- [ ] **The LP8's state across a reset**: it is kept in RAM, so a reboot starts the sensor's
-      filter over (as the legacy SDK did). Keeping it in EEPROM would cost a 23-byte record per
-      measurement; once a day, or before a planned reboot, would do.
 
 ### T22. The LCD thermostat: what the bench left open
 

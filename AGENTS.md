@@ -14,9 +14,9 @@ its code (with a `CLAUDE.md` stub importing it, which Claude Code loads when it 
 directory); when you work inside one, read and obey it too. Those files hold only the rules for
 working there and never repeat this one. Everything else, the guides, designs, APIs and bench
 records, lives in [`docs/`](docs/README.md), by component, mirroring the code (`docs/firmware/`,
-`docs/cli/`, `docs/hil/`, `docs/protocol.md`, ...). A component's `README.md` is a few lines: what the
-directory is, how to build or run it, and links into `docs/`. New documentation goes to
-`docs/` and into its index, never into a README or an `AGENTS.md`.
+`docs/cli/`, `docs/hil/`, `docs/protocol.md`, ...). A component's `README.md` is a few lines:
+what the directory is, how to build or run it, and links into `docs/`. New documentation goes
+to `docs/` and into its index, never into a README or an `AGENTS.md`.
 
 ---
 
@@ -236,7 +236,7 @@ user asks).
 - **Toolchain:** `rust-toolchain.toml` pins Rust (channel 1.100.1; `rust-version` is inherited
   from `[workspace.package]`, the firmware sets its own). CI installs exactly that channel via
   the `RUST_TOOLCHAIN` env of each workflow; the `audit` job fails if they differ, so bump them
-  together (Dependabot's rust-toolchain PRs need the workflow lines added).
+  together (whatever proposes a toolchain bump, D28, must move the workflow lines too).
 - **Formatting:** one `rustfmt.toml` (110 cols, stable options only; comment content is never
   reflowed), `cargo fmt --all` in both workspaces (`just fmt`), gated in CI.
 - **Languages besides Rust:** repository tooling is **Python 3** (the standard library only, no
@@ -247,12 +247,13 @@ user asks).
   language.
 - **CI / supply chain:** `.github/workflows/ci.yml` (jobs `host`, `host-os`, `gui`, `firmware`,
   `audit`) and `release.yml`. Every GitHub Action is pinned to a full commit SHA with a `# vX.Y.Z`
-  comment (Dependabot bumps them weekly with a 7-day cooldown); workflow tokens are read-only by
-  default (`permissions: contents: read`; write only in the release `publish` job, and the release
-  `sign` job's OIDC token for Azure); checkouts use `persist-credentials: false`; every cargo call
-  is `--locked`; `cargo-audit` checks all three lockfiles (host, firmware, fuzz; vulnerabilities
-  fail, unmaintained warnings don't) and `npm audit` the app's (`npm ci` installs exactly
-  `gui/package-lock.json`). Security reports go through GitHub private vulnerability reporting
+  comment (bumped with a 7-day cooldown; by hand until D28 names Dependabot's successor); workflow
+  tokens are read-only by default (`permissions: contents: read`; write only in the release
+  `publish` job, and the release `sign` job's OIDC token for Azure); checkouts use
+  `persist-credentials: false`; every cargo call is `--locked`; `cargo-audit` checks all three
+  lockfiles (host, firmware, fuzz; vulnerabilities fail, unmaintained warnings don't) and `npm
+  audit` the app's (`npm ci` installs exactly `gui/package-lock.json`). Security reports go
+  through GitHub private vulnerability reporting
   (`SECURITY.md`). The threat model, mechanisms and residual risks are in `docs/security-model.md`:
   update it with any change to keys, counters, pairing, the MQTT access policy or readout
   protection.

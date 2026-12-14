@@ -11,7 +11,7 @@
 # `just check` runs the same gates locally.
 #
 # Supply chain: every action is pinned to a full commit SHA (the comment names the release;
-# Dependabot keeps them current), the workflow token is read-only, checkouts don't persist it,
+# bumped with a 7-day cooldown), the workflow token is read-only, checkouts don't persist it,
 # every cargo invocation is `--locked` to the committed Cargo.lock, and RustSec advisories are
 # checked (`audit`).
 
