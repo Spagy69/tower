@@ -8,6 +8,7 @@
 
 pub mod lock;
 pub mod settings;
+pub mod simulate;
 
 pub use lock::{Holder, InstanceLock};
 pub use settings::Settings;

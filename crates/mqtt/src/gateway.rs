@@ -60,6 +60,8 @@ pub enum Link {
         listen: Option<SocketAddr>,
         /// Serve TLS with this server identity (a PKCS#12 file).
         identity: Option<PathBuf>,
+        /// The identity's password; `None` reads `TOWER_BROKER_TLS_PASSWORD`.
+        identity_password: Option<String>,
         /// Let a non-loopback broker serve plain MQTT.
         allow_plaintext: bool,
     },
@@ -159,7 +161,27 @@ pub struct Gateway {
     pub gw_params: pair::GwParams,
     engine: JoinHandle<()>,
     #[cfg(feature = "embedded-broker")]
-    _broker: Option<mqtt::EmbeddedBroker>,
+    broker: Option<mqtt::EmbeddedBroker>,
+}
+
+/// The dongle side of a running gateway: in a real one the serial thread over the port
+/// ([`Gateway::start`]); in a simulated one a fake dongle ([`Gateway::start_on`]). It feeds the
+/// engine `Input::SerialUp` / `SerialDown` / `SerialFrame` through `input` and carries out the
+/// engine's frames and resets from `frames`, until `frames` hangs up (the engine is gone).
+pub trait Device: Send + 'static {
+    fn run(self: Box<Self>, input: mpsc::Sender<Input>, frames: mpsc::Receiver<serial::Outbound>);
+}
+
+/// The real dongle: its open, verified port, run by [`serial::run`].
+struct SerialDevice {
+    sp: Box<dyn serialport::SerialPort>,
+    port: String,
+}
+
+impl Device for SerialDevice {
+    fn run(self: Box<Self>, input: mpsc::Sender<Input>, frames: mpsc::Receiver<serial::Outbound>) {
+        serial::run(self.sp, self.port, input, frames)
+    }
 }
 
 /// The terminal decision from one `Describe` role probe, factored out of [`verify`] so the
@@ -273,9 +295,16 @@ fn check(config: &GatewayConfig) -> anyhow::Result<Checked> {
         Link::Embedded {
             listen,
             identity,
+            identity_password,
             allow_plaintext,
         } => {
-            let identity = identity.as_deref().map(tls::broker_identity).transpose()?;
+            let identity = identity
+                .as_deref()
+                .map(|path| match identity_password {
+                    Some(password) => tls::broker_identity_with(path, password),
+                    None => tls::broker_identity(path),
+                })
+                .transpose()?;
             let default_port = if identity.is_some() {
                 tls::MQTTS_PORT
             } else {
@@ -310,11 +339,7 @@ impl Gateway {
     /// (embedded) or its client, and the threads. Returns once the bridge runs.
     pub fn start(config: GatewayConfig) -> Result<Self, StartError> {
         // Configuration errors first: they need no hardware and must not wait behind it.
-        let Checked {
-            prefix,
-            creds,
-            broker,
-        } = check(&config).map_err(StartError::Config)?;
+        let checked = check(&config).map_err(StartError::Config)?;
         let port = pick_port_for(config.port.clone(), Some(Board::RadioDongle)).map_err(StartError::Io)?;
 
         // ---- fail-fast verification (before threads) ----
@@ -328,6 +353,40 @@ impl Gateway {
             info.node_count,
             info.node_capacity
         );
+        let device = Box::new(SerialDevice {
+            sp,
+            port: port.clone(),
+        });
+        Self::launch(&config, checked, port, device, info)
+    }
+
+    /// A gateway on another [`Device`] than a serial port: a simulated dongle. The configuration
+    /// is checked as [`start`](Self::start) checks it; no port is picked or probed. `port` names
+    /// the device where a port name would show (`gateway/status`, the logs); `info` is what its
+    /// `Describe` would answer (a gateway role).
+    pub fn start_on(
+        config: GatewayConfig,
+        port: String,
+        device: Box<dyn Device>,
+        info: DeviceInfoOwned,
+    ) -> Result<Self, StartError> {
+        let checked = check(&config).map_err(StartError::Config)?;
+        Self::launch(&config, checked, port, device, info)
+    }
+
+    /// The broker (embedded or its client), the threads and the engine, over an attached device.
+    fn launch(
+        config: &GatewayConfig,
+        checked: Checked,
+        port: String,
+        device: Box<dyn Device>,
+        info: DeviceInfoOwned,
+    ) -> Result<Self, StartError> {
+        let Checked {
+            prefix,
+            creds,
+            broker,
+        } = checked;
 
         // ---- broker resolution ----
         // The embedded broker, held by the `Gateway`: dropping it stops its TLS front end.
@@ -409,8 +468,7 @@ impl Gateway {
 
         {
             let input = input_tx.clone();
-            let port = port.clone();
-            spawn("serial", Box::new(move || serial::run(sp, port, input, frame_rx)))?;
+            spawn("serial", Box::new(move || device.run(input, frame_rx)))?;
         }
         {
             let input = input_tx.clone();
@@ -473,8 +531,15 @@ impl Gateway {
             gw_params,
             engine,
             #[cfg(feature = "embedded-broker")]
-            _broker: held,
+            broker: held,
         })
+    }
+
+    /// Where a local client reaches the embedded broker: plain MQTT on loopback, the address the
+    /// gateway's own client uses (see [`mqtt::embedded_broker`]); `None` on an external broker.
+    #[cfg(feature = "embedded-broker")]
+    pub fn broker_addr(&self) -> Option<SocketAddr> {
+        self.broker.as_ref().map(|b| b.own)
     }
 
     /// Whether the engine thread still runs (it ends only when it crashes).

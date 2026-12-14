@@ -87,12 +87,14 @@ impl GatewayOpts {
             None => Link::Embedded {
                 listen: self.broker.flatten(),
                 identity: self.broker_tls_identity.clone(),
+                identity_password: None,
                 allow_plaintext: self.broker_allow_plaintext,
             },
             #[cfg(not(feature = "embedded-broker"))]
             None => Link::Embedded {
                 listen: None,
                 identity: None,
+                identity_password: None,
                 allow_plaintext: false,
             },
         };
