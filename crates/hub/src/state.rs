@@ -94,6 +94,10 @@ pub struct NodeState {
     pub pending: Vec<payload::PendingEntry>,
     /// Retained `state/{prop}` values by property name.
     pub states: BTreeMap<String, payload::State>,
+    /// When the node was last heard (Unix seconds): the newest `ts` of its states and events.
+    /// The registry's `last_seen` is not aged between refreshes (docs/cli/mqtt-api.md), so it
+    /// cannot say this.
+    pub heard_ts: Option<u64>,
 }
 
 /// A property's new value (`nodes/{addr}/state/{prop}`).

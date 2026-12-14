@@ -72,6 +72,8 @@ pub(crate) struct Hub {
     registry: BTreeMap<u32, payload::Node>,
     states: BTreeMap<u32, BTreeMap<String, payload::State>>,
     pending: BTreeMap<u32, Vec<payload::PendingEntry>>,
+    /// The newest `ts` of each node's states and events.
+    heard: BTreeMap<u32, u64>,
     rpcs: HashMap<String, PendingRpc>,
     /// This run's RPC id prefix and counter.
     rpc_session: String,
@@ -104,6 +106,7 @@ impl Hub {
             registry: BTreeMap::new(),
             states: BTreeMap::new(),
             pending: BTreeMap::new(),
+            heard: BTreeMap::new(),
             rpcs: HashMap::new(),
             rpc_session: session.iter().map(|b| format!("{b:02x}")).collect(),
             next_rpc: 0,
@@ -252,6 +255,7 @@ impl Hub {
                 self.registry.clear();
                 self.states.clear();
                 self.pending.clear();
+                self.heard.clear();
                 {
                     let mut s = self.state.write();
                     s.nodes.clear();
@@ -317,7 +321,8 @@ impl Hub {
                 if cleared {
                     self.state.write().pairing = None;
                 } else if let Some(pairing) = self.parse::<payload::Pairing>(topic, payload) {
-                    self.state.write().pairing = Some(pairing.clone());
+                    let before = self.state.write().pairing.replace(pairing.clone());
+                    log_pairing(before.as_ref(), &pairing);
                     self.observer.pairing(&self.state, &pairing);
                 }
             }
@@ -341,6 +346,7 @@ impl Hub {
                     self.registry.remove(&addr);
                     self.states.remove(&addr);
                     self.pending.remove(&addr);
+                    self.heard.remove(&addr);
                 } else {
                     let Some(node) = self.parse::<payload::Node>(topic, payload) else {
                         return;
@@ -368,12 +374,15 @@ impl Hub {
                     value: state.value.clone(),
                     ts: state.ts,
                 };
+                self.heard_at(addr, state.ts);
                 self.states.entry(addr).or_default().insert(prop, state);
                 self.rebuild(addr);
                 self.observer.node_state(&self.state, &sample);
             }
             Published::Event(addr, prop) => {
                 if let Some(event) = self.parse::<payload::PropEvent>(topic, payload) {
+                    self.heard_at(addr, event.ts);
+                    self.rebuild(addr);
                     let sample = EventSample {
                         addr,
                         prop,
@@ -437,6 +446,11 @@ impl Hub {
         }
     }
 
+    fn heard_at(&mut self, addr: u32, ts: u64) {
+        let heard = self.heard.entry(addr).or_insert(ts);
+        *heard = (*heard).max(ts);
+    }
+
     /// Bring node `addr`'s `NodeState` in line with the retained data.
     fn rebuild(&mut self, addr: u32) {
         let node = self.registry.get(&addr).map(|node| NodeState {
@@ -444,6 +458,7 @@ impl Hub {
             addr_num: addr,
             pending: self.pending.get(&addr).cloned().unwrap_or_default(),
             states: self.states.get(&addr).cloned().unwrap_or_default(),
+            heard_ts: self.heard.get(&addr).copied(),
         });
         let mut s = self.state.write();
         match node {
@@ -545,5 +560,15 @@ impl Hub {
         } else {
             Applied::Now
         })
+    }
+}
+
+/// A window that closed without a join, in the log: the one step of a pairing the dongle does not
+/// log itself (its "pairing window open" and "node .. paired, SAS .." lines are already there,
+/// with the bridge's note on the join).
+fn log_pairing(before: Option<&payload::Pairing>, now: &payload::Pairing) {
+    let was_open = before.is_some_and(|p| p.state == "open");
+    if was_open && now.state == "idle" && now.joined.is_none() {
+        tracing::info!("pairing window closed, no node joined");
     }
 }

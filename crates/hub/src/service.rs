@@ -2,8 +2,8 @@
 //! the hub thread (and with it the supervisor or the remote link); its methods are what the
 //! front end calls.
 
-use std::sync::Arc;
 use std::sync::mpsc::{self, Sender};
+use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -90,7 +90,7 @@ pub enum Applied {
 pub struct Service {
     state: Arc<ServiceState>,
     tx: Sender<HubMsg>,
-    hub: Option<JoinHandle<()>>,
+    hub: Mutex<Option<JoinHandle<()>>>,
     /// Held until the service is dropped.
     _lock: InstanceLock,
 }
@@ -129,7 +129,7 @@ impl Service {
         Ok(Self {
             state,
             tx,
-            hub: Some(hub),
+            hub: Mutex::new(Some(hub)),
             _lock: lock,
         })
     }
@@ -177,11 +177,13 @@ impl Service {
     }
 
     /// Stop the service and wait up to `timeout` for the hub thread; `false` if it did not end
-    /// in time. A local gateway's threads stay until the process ends (the module docs of
-    /// `supervisor`); the lock is released here.
-    pub fn shutdown(mut self, timeout: Duration) -> bool {
+    /// in time. Takes `&self`, so a front end that shares the service (the app's commands) can
+    /// stop it; later calls answer [`RpcError::Stopped`]. A local gateway's threads stay until
+    /// the process ends (the module docs of `supervisor`); the lock is released when the
+    /// service is dropped.
+    pub fn shutdown(&self, timeout: Duration) -> bool {
         let _ = self.tx.send(HubMsg::Shutdown);
-        let Some(hub) = self.hub.take() else {
+        let Some(hub) = self.hub.lock().unwrap_or_else(|e| e.into_inner()).take() else {
             return true;
         };
         let deadline = Instant::now() + timeout;

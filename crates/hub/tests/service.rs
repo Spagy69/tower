@@ -143,6 +143,7 @@ fn a_second_service_on_the_folder_is_refused() {
     }
     assert!(first.shutdown(Duration::from_secs(5)));
     // Released with the first one.
+    drop(first);
     let again = start(&paths, false, Arc::new(Silent)).unwrap();
     assert!(again.shutdown(Duration::from_secs(5)));
 }

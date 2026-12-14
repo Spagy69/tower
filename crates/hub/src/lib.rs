@@ -27,4 +27,6 @@ pub use observer::{Observer, Silent};
 pub use service::{Applied, RpcError, Service, ServiceConfig, StartError};
 pub use settings::Settings;
 pub use state::ServiceState;
-pub use tower_host::paths::Paths;
+pub use tower_host::paths::{DIR_ENV, Paths};
+/// The MQTT API's payloads, which the state and the Observer carry.
+pub use tower_mqtt::payload;

@@ -13,7 +13,7 @@
 
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { type Browser, chromium, webkit } from "playwright-core";
+import { type Browser, type Page, chromium, webkit } from "playwright-core";
 import { createServer } from "vite";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -24,9 +24,63 @@ interface Case {
   query: string;
   /** Text the page shows once it has rendered. */
   ready: string;
+  /** What to do then; each step waits for what it expects to see. */
+  steps?: (page: Page) => Promise<void>;
 }
 
-const CASES: Case[] = [{ query: "", ready: "Version" }];
+const CASES: Case[] = [
+  { query: "", ready: "kitchen" },
+  { query: "nodes=0", ready: "No nodes yet" },
+  { query: "gateway=searching", ready: "Plug the Radio Dongle into USB" },
+  { query: "gateway=busy", ready: "Another program holds the Radio Dongle" },
+  { query: "gateway=refused", ready: "cannot be the gateway" },
+  { query: "gateway=lost", ready: "The gateway could not start" },
+  { query: "link=mismatch", ready: "built from another version" },
+  { query: "link=failed", ready: "Cannot reach the MQTT broker" },
+  { query: "simulated=1", ready: "Simulated mode" },
+  { query: "pairing=open", ready: "Waiting for a node" },
+  { query: "pairing=joined", ready: "004321" },
+  { query: "lang=cs", ready: "Spárovat uzel" },
+  { query: "theme=dark&nodes=1", ready: "kitchen" },
+  {
+    query: "pairing=",
+    ready: "Pair a node",
+    steps: async (page) => {
+      await page.getByRole("button", { name: "Pair a node" }).click();
+      await page.getByRole("button", { name: "Open the window" }).click();
+      await page.getByText("Waiting for a node").waitFor();
+      await page.getByText("Node 0xcd34 joined").waitFor({ timeout: 8_000 });
+      await page.getByRole("button", { name: "Keep" }).click();
+      await page.locator('tr[data-addr="0x0000cd34"]').waitFor();
+    },
+  },
+  {
+    query: "nodes=2",
+    ready: "kitchen",
+    steps: async (page) => {
+      await page.getByRole("button", { name: "kitchen" }).click();
+      const input = page.getByRole("textbox", { name: "Name" });
+      await input.fill("pantry");
+      await input.press("Enter");
+      await page.getByRole("button", { name: "pantry" }).waitFor();
+      const row = page.locator('tr[data-addr="0x0000ab11"]');
+      await row.getByRole("button", { name: "Remove" }).click();
+      await page.getByText("Remove living room?").waitFor();
+      await row.getByRole("button", { name: "Remove" }).click();
+      await row.waitFor({ state: "detached" });
+    },
+  },
+  {
+    query: "nodes=1",
+    ready: "kitchen",
+    steps: async (page) => {
+      await page.getByRole("button", { name: "Gateway log" }).click();
+      await page.getByText("serial: opened").waitFor();
+      await page.locator('[data-tab="rules"]').click();
+      await page.getByText("Coming in a later version").waitFor();
+    },
+  },
+];
 
 /** Text that only a rendering bug puts on screen. */
 const BAD_TEXT: RegExp[] = [/\bundefined\b/, /\bNaN\b/, /\{[a-z_]+\}/];
@@ -48,7 +102,7 @@ const browser: Browser =
 console.log(`UI smoke test in ${engine}`);
 
 /** The problems of one case: none means it passed. */
-async function run({ query, ready }: Case): Promise<string[]> {
+async function run({ query, ready, steps }: Case): Promise<string[]> {
   const page = await browser.newPage({ viewport: { width: 1060, height: 820 } });
   const problems: string[] = [];
   page.on("pageerror", (e) => problems.push(`page error: ${e.message}`));
@@ -58,6 +112,7 @@ async function run({ query, ready }: Case): Promise<string[]> {
   try {
     await page.goto(`${url}preview.html?${query}`);
     await page.getByText(ready).first().waitFor({ timeout: 10_000 });
+    await steps?.(page);
     const text = await page.evaluate(() => document.querySelector("main")?.innerText ?? "");
     for (const bad of BAD_TEXT) {
       const m = text.match(bad);

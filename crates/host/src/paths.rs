@@ -71,6 +71,11 @@ impl Paths {
     pub fn lock(&self) -> PathBuf {
         self.root.join("tower.lock")
     }
+
+    /// The app's log files (`logs/`, a daily rolling file).
+    pub fn logs(&self) -> PathBuf {
+        self.root.join("logs")
+    }
 }
 
 /// [`Paths::resolve`]'s order, over its inputs (pure): an explicit folder, the environment's,

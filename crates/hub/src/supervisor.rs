@@ -220,6 +220,9 @@ impl Supervisor {
         while !self.stopped() {
             match gateway.events.recv_timeout(Duration::from_millis(200)) {
                 Ok(Event::Log(line)) => {
+                    // The log file keeps them too: the dongle's view of a pairing that did not
+                    // join (a refusal, "already registered") is only here.
+                    tracing::info!(target: "tower_hub::dongle", "{line}");
                     let _ = self.hub.send(HubMsg::GatewayLog(line));
                 }
                 Ok(Event::Link { serial_up: up, .. }) if up != serial_up => {

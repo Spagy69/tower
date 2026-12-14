@@ -1,0 +1,61 @@
+// The back end's commands and events (docs/gui/design.md, *The IPC contract*), typed; the Rust
+// side is `src-tauri/src/commands.rs` and `observer.rs`.
+
+import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type {
+  BrokerState,
+  EventSample,
+  GatewayState,
+  GatewayStats,
+  GatewayStatus,
+  LinkState,
+  Node,
+  PairingResult,
+  PairingState,
+  Saved,
+  Settings,
+  Snapshot,
+  StateSample,
+} from "./types";
+
+export const api = {
+  snapshot: () => invoke<Snapshot>("get_snapshot"),
+  /** Open the pairing window; resolves when it does (a join, the end, a cancel). */
+  startPairing: (windowS: number) => invoke<PairingResult>("start_pairing", { window_s: windowS }),
+  cancelPairing: () => invoke<void>("cancel_pairing"),
+  renameNode: (addr: string, name: string) => invoke<void>("rename_node", { addr, name }),
+  removeNode: (addr: string) => invoke<void>("remove_node", { addr }),
+  rebootGateway: () => invoke<void>("reboot_gateway"),
+  gatewayLog: (limit = 200) => invoke<string[]>("get_gateway_log", { limit }),
+  saveSettings: (settings: Settings) => invoke<Saved>("save_settings", { settings }),
+};
+
+export interface Events {
+  "gateway-state": GatewayState;
+  "link-state": LinkState;
+  "broker-state": BrokerState;
+  "gateway-status": { status: GatewayStatus | null; stats: GatewayStats | null };
+  nodes: Node[];
+  "node-state": StateSample;
+  "node-event": EventSample;
+  pairing: PairingState;
+  "gateway-log": string;
+  "settings-changed": Settings;
+}
+
+export function on<K extends keyof Events>(event: K, handler: (payload: Events[K]) => void): Promise<UnlistenFn> {
+  return listen<Events[K]>(event, (e) => handler(e.payload));
+}
+
+/** The machine-readable code of a command's error (`link_down`, `failed`, ...). */
+export function errorCode(e: unknown): string | undefined {
+  if (e && typeof e === "object" && "code" in e) return String((e as { code: unknown }).code);
+  return undefined;
+}
+
+/** The message of a command's error. */
+export function errorMessage(e: unknown): string {
+  if (e && typeof e === "object" && "message" in e) return String((e as { message: unknown }).message);
+  return String(e);
+}

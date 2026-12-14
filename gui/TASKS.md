@@ -19,7 +19,53 @@ Task status: `open`, `in progress`, `waiting (GDn)` (blocked on a decision), `do
 
 ## In progress
 
-(None.)
+### GT2. Phase 1: the shell and the Nodes page
+
+Status: in progress (2026-12-14). Order: the Tauri side on the hub service and the Nodes page
+first, so the maintainer can try it with a Radio Dongle; then simulated mode, Settings, the
+banners and the rest of the shell.
+
+- [x] Milestone 1 built (2026-12-14): the Tauri side (the service in the app, `AppObserver`,
+      the phase's commands, `logging.rs`, single instance, `--simulate`), the copied shell and
+      style with the sidebar and every nav entry, the Nodes page (pairing, table, rename,
+      remove, gateway card, banners), `en` + `cs` (a node is "uzel" in Czech); the preview's
+      mocks and 16 smoke cases (Chrome and WebKit), unit tests of `status.ts` and `format.ts`;
+      `tower-hub`: `NodeState.heard_ts`, `Service::shutdown(&self)`
+- [x] Milestone 1 tried (2026-12-14), by the maintainer with a Radio Dongle (`radio_gateway`),
+      a `radio_button` and a `radio_climate` board, all flashed from the checkout: **pairing
+      over the air works** (the Climate Module board paired twice from the app, the SAS logged
+      by the dongle; a window that ran out without the gesture logged as such), removing and
+      cable pairing (`tower nodes add --port`, the app running) work, "Last heard" follows a
+      tilt of either board
+- [x] From that test: rumqttd off in the app's default log filter (as in the CLI: it logged the
+      broker's start-up probe and the service's link at exit as errors); the log file without
+      ANSI codes (`PlainFields`); the dongle's log lines in the log file, and a pairing window
+      that closed without a join
+- [ ] `docs/gui/design.md` and `docs/architecture.md` follow what the phase built: the IPC
+      carries the hub's serde shapes (`GatewayState` / `LinkState` / `BrokerState` tagged by
+      `state`) and Unix seconds, not the design's milliseconds; health from `heard_ts` and the
+      node's `heartbeat`
+
+- [ ] The copied shell and style (`app.css`, fonts, logos, `App.svelte`, the sidebar, the status
+      block, badges, About); i18n `en` + `cs`; `src/preview.ts` mocking the phase's commands;
+      `scripts/ui-smoke.ts` with the phase's cases (T38 left a placeholder page, a preview
+      that mocks only the version, one smoke case and `src/repo.test.ts`)
+- [ ] The app's own icon (`gui/src-tauri/icons`: T38 copied tower-bridge's as a placeholder)
+- [ ] The `gui` CI job green (T38)
+- [ ] The Tauri shell: the window (`main`, 1060 x 820, min 780 x 560), `logging.rs`, single
+      instance, update notices, `AppObserver` turning Observer calls into events, the commands
+      of the phase
+- [ ] The Nodes page: the pairing panel (OTA window, SAS, cancel, errors with hints), the table
+      (rename, remove with inline confirm), the gateway card
+- [ ] The banners (every row but the API one) and the first-run card
+- [ ] Settings General / Gateway / About
+- [ ] Simulated mode (`--simulate`, "Try the demo")
+- [ ] `gui/AGENTS.md` + `CLAUDE.md`, `gui/README.md`
+
+**Done when.** A user with a dongle pairs a node, names it and sees it in the table; the same
+flow runs in simulated mode in CI; every nav entry exists ("Coming in a later version" on the
+unbuilt pages).
+
 
 ## Decisions
 
@@ -142,30 +188,6 @@ Status: open (after GT2)
 **Done when.** A relay is switched from the detail with the pending state clearing on the node's
 report; a remote shell line runs; the MQTT page shows the `set` the GUI sent. Deferred: charts,
 history, rules.
-
-### GT2. Phase 1: the shell and the Nodes page
-
-Status: open (after T38 and GT1)
-
-- [ ] The copied shell and style (`app.css`, fonts, logos, `App.svelte`, the sidebar, the status
-      block, badges, About); i18n `en` + `cs`; `src/preview.ts` mocking the phase's commands;
-      `scripts/ui-smoke.ts` with the phase's cases (T38 left a placeholder page, a preview
-      that mocks only the version, one smoke case and `src/repo.test.ts`)
-- [ ] The app's own icon (`gui/src-tauri/icons`: T38 copied tower-bridge's as a placeholder)
-- [ ] The `gui` CI job green (T38)
-- [ ] The Tauri shell: the window (`main`, 1060 x 820, min 780 x 560), `logging.rs`, single
-      instance, update notices, `AppObserver` turning Observer calls into events, the commands
-      of the phase
-- [ ] The Nodes page: the pairing panel (OTA window, SAS, cancel, errors with hints), the table
-      (rename, remove with inline confirm), the gateway card
-- [ ] The banners (every row but the API one) and the first-run card
-- [ ] Settings General / Gateway / About
-- [ ] Simulated mode (`--simulate`, "Try the demo")
-- [ ] `gui/AGENTS.md` + `CLAUDE.md`, `gui/README.md`
-
-**Done when.** A user with a dongle pairs a node, names it and sees it in the table; the same
-flow runs in simulated mode in CI; every nav entry exists ("Coming in a later version" on the
-unbuilt pages).
 
 ## Decided
 
