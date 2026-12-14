@@ -1,0 +1,549 @@
+//! The hub thread: the service's one writer. Every other thread (the supervisor, the link, the
+//! service's methods) sends it a [`HubMsg`]; it updates the [`ServiceState`], tells the
+//! [`Observer`], and answers RPCs. One std channel instead of a select over several: the
+//! messages are few and small, and a 250 ms receive timeout is the clock of the RPC deadlines
+//! and the periodic refresh.
+
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::net::SocketAddr;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
+use std::time::{Duration, Instant};
+
+use rumqttc::QoS;
+use serde::de::DeserializeOwned;
+use tower_mqtt::payload::{self, RpcRequest, RpcResponse};
+use tower_mqtt::tls::{self, ClientTlsFlags, Target};
+use tower_mqtt::topics::{self, Published};
+
+use crate::link::{self, Link, LinkEvent};
+use crate::observer::Observer;
+use crate::service::{Applied, RpcError};
+use crate::settings::{GatewayMode, Settings, login};
+use crate::simulate::Pace;
+use crate::state::{BrokerState, EventSample, GatewayState, LinkState, NodeState, ServiceState, StateSample};
+use crate::supervisor;
+
+/// The observer's periodic refresh.
+const REFRESH_EVERY: Duration = Duration::from_secs(5);
+
+pub(crate) enum HubMsg {
+    Gateway(GatewayState),
+    Broker(BrokerState),
+    GatewayLog(String),
+    /// The embedded broker listens there: connect the link.
+    BrokerReady(SocketAddr),
+    Link {
+        generation: u64,
+        event: LinkEvent,
+    },
+    Rpc {
+        op: String,
+        params: serde_json::Value,
+        timeout: Duration,
+        reply: Sender<Result<serde_json::Value, RpcError>>,
+    },
+    Settings {
+        settings: Box<Settings>,
+        reply: Sender<Result<Applied, String>>,
+    },
+    Shutdown,
+}
+
+struct PendingRpc {
+    deadline: Instant,
+    reply: Sender<Result<serde_json::Value, RpcError>>,
+}
+
+pub(crate) struct Hub {
+    state: Arc<ServiceState>,
+    observer: Arc<dyn Observer>,
+    tx: Sender<HubMsg>,
+    /// The normalized prefix the link reads.
+    prefix: String,
+    link: Option<Link>,
+    generation: u64,
+    connected: bool,
+    /// The supervisor's stop flag (local mode).
+    stop: Arc<AtomicBool>,
+    /// The retained node data, as the broker has it; a node's `NodeState` is built from these
+    /// once its registry row is there (the retained topics come in any order).
+    registry: BTreeMap<u32, payload::Node>,
+    states: BTreeMap<u32, BTreeMap<String, payload::State>>,
+    pending: BTreeMap<u32, Vec<payload::PendingEntry>>,
+    rpcs: HashMap<String, PendingRpc>,
+    /// This run's RPC id prefix and counter.
+    rpc_session: String,
+    next_rpc: u64,
+    /// Topics whose payload could not be read: each is logged once.
+    warned: HashSet<String>,
+}
+
+impl Hub {
+    /// Start the hub thread (and, in local mode, the supervisor).
+    pub(crate) fn spawn(
+        state: Arc<ServiceState>,
+        observer: Arc<dyn Observer>,
+        tx: Sender<HubMsg>,
+        rx: Receiver<HubMsg>,
+        simulated: Option<Pace>,
+    ) -> std::io::Result<std::thread::JoinHandle<()>> {
+        let settings = state.settings();
+        let mut session = [0u8; 3];
+        let _ = getrandom::fill(&mut session);
+        let mut hub = Hub {
+            state,
+            observer,
+            tx,
+            prefix: topics::normalize_prefix(&settings.prefix),
+            link: None,
+            generation: 0,
+            connected: false,
+            stop: Arc::new(AtomicBool::new(false)),
+            registry: BTreeMap::new(),
+            states: BTreeMap::new(),
+            pending: BTreeMap::new(),
+            rpcs: HashMap::new(),
+            rpc_session: session.iter().map(|b| format!("{b:02x}")).collect(),
+            next_rpc: 0,
+            warned: HashSet::new(),
+        };
+        match settings.gateway.mode {
+            GatewayMode::Local => {
+                supervisor::spawn(settings.clone(), simulated, hub.tx.clone(), hub.stop.clone())?;
+            }
+            GatewayMode::Remote => hub.connect_remote(&settings),
+        }
+        std::thread::Builder::new()
+            .name("hub".into())
+            .spawn(move || hub.run(rx))
+    }
+
+    fn run(mut self, rx: Receiver<HubMsg>) {
+        let mut refreshed = Instant::now();
+        loop {
+            match rx.recv_timeout(Duration::from_millis(250)) {
+                Ok(HubMsg::Shutdown) | Err(RecvTimeoutError::Disconnected) => break,
+                Ok(msg) => self.handle(msg),
+                Err(RecvTimeoutError::Timeout) => {}
+            }
+            self.expire_rpcs();
+            if refreshed.elapsed() >= REFRESH_EVERY {
+                refreshed = Instant::now();
+                self.observer.refresh(&self.state);
+            }
+        }
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(link) = self.link.take() {
+            link.stop();
+        }
+        for (_, rpc) in self.rpcs.drain() {
+            let _ = rpc.reply.send(Err(RpcError::Stopped));
+        }
+    }
+
+    fn handle(&mut self, msg: HubMsg) {
+        match msg {
+            HubMsg::Gateway(gateway) => {
+                self.state.write().gateway = gateway.clone();
+                self.observer.gateway(&self.state, &gateway);
+            }
+            HubMsg::Broker(broker) => {
+                self.state.write().broker = broker.clone();
+                self.observer.broker(&self.state, &broker);
+            }
+            HubMsg::GatewayLog(line) => self.observer.gateway_log(&self.state, &line),
+            HubMsg::BrokerReady(addr) => {
+                let settings = self.state.settings();
+                let target = Target {
+                    host: addr.ip().to_string(),
+                    port: addr.port(),
+                    tls: None,
+                };
+                match login(&settings.broker.username, &settings.broker.password, "broker") {
+                    Ok(creds) => self.connect(&target, creds.as_ref()),
+                    Err(error) => self.set_link(LinkState::Failed {
+                        target: target.url(),
+                        error,
+                    }),
+                }
+            }
+            HubMsg::Link { generation, event } if generation == self.generation => self.on_link(event),
+            HubMsg::Link { .. } => {}
+            HubMsg::Rpc {
+                op,
+                params,
+                timeout,
+                reply,
+            } => self.rpc(op, params, timeout, reply),
+            HubMsg::Settings { settings, reply } => {
+                let _ = reply.send(self.save_settings(*settings));
+            }
+            HubMsg::Shutdown => {}
+        }
+    }
+
+    fn set_link(&mut self, link: LinkState) {
+        self.state.write().link = link.clone();
+        self.observer.link(&self.state, &link);
+    }
+
+    /// Replace the link with one to `target`.
+    fn connect(&mut self, target: &Target, creds: Option<&tower_mqtt::mqtt::Credentials>) {
+        if let Some(old) = self.link.take() {
+            old.stop();
+        }
+        self.connected = false;
+        self.generation += 1;
+        match link::start(self.generation, target, creds, &self.prefix, self.tx.clone()) {
+            Ok(link) => {
+                let target = link.target.clone();
+                self.link = Some(link);
+                self.set_link(LinkState::Connecting { target, error: None });
+            }
+            Err(e) => self.set_link(LinkState::Failed {
+                target: target.url(),
+                error: format!("starting the link: {e}"),
+            }),
+        }
+    }
+
+    /// Remote mode: connect to the broker the settings name.
+    fn connect_remote(&mut self, settings: &Settings) {
+        let remote = &settings.remote;
+        let host = if remote.host.contains(':') {
+            format!("[{}]", remote.host)
+        } else {
+            remote.host.clone()
+        };
+        let spec = format!("{host}:{}", remote.port);
+        let path = |s: &str| (!s.is_empty()).then(|| std::path::PathBuf::from(s));
+        let (ca, identity) = (path(&remote.ca), path(&remote.client_identity));
+        let flags = ClientTlsFlags {
+            tls: remote.tls,
+            ca: ca.as_deref(),
+            identity: identity.as_deref(),
+        };
+        // The client identity's password is not among the settings yet: the environment's.
+        let target = tls::resolve_target(&spec, &flags).map_err(|e| format!("{e:#}"));
+        let creds = login(&remote.username, &remote.password, "remote broker");
+        match (target, creds) {
+            (Ok(target), Ok(creds)) => self.connect(&target, creds.as_ref()),
+            (Err(error), _) | (_, Err(error)) => {
+                if let Some(old) = self.link.take() {
+                    old.stop();
+                }
+                self.set_link(LinkState::Failed { target: spec, error })
+            }
+        }
+    }
+
+    fn on_link(&mut self, event: LinkEvent) {
+        let Some(target) = self.link.as_ref().map(|l| l.target.clone()) else {
+            return;
+        };
+        match event {
+            LinkEvent::Up => {
+                self.connected = true;
+                // The retained topics are replayed now: start from nothing, so a node removed
+                // while the link was down does not linger.
+                let had_nodes = !self.registry.is_empty();
+                self.registry.clear();
+                self.states.clear();
+                self.pending.clear();
+                {
+                    let mut s = self.state.write();
+                    s.nodes.clear();
+                    s.status = None;
+                    s.stats = None;
+                    s.pairing = None;
+                }
+                self.set_link(LinkState::Connected { target });
+                if had_nodes {
+                    self.observer.registry(&self.state, &[]);
+                }
+            }
+            LinkEvent::Down(error) => {
+                self.connected = false;
+                self.set_link(LinkState::Connecting {
+                    target,
+                    error: Some(error),
+                });
+                // A clean session: the answers to what is in flight are lost with the link.
+                for (_, rpc) in self.rpcs.drain() {
+                    let _ = rpc.reply.send(Err(RpcError::LinkLost));
+                }
+            }
+            LinkEvent::Message { topic, payload } => self.on_message(&topic, &payload),
+        }
+    }
+
+    /// A payload of `topic`, or `None` (logged once per topic) when it does not parse.
+    fn parse<T: DeserializeOwned>(&mut self, topic: &str, payload: &[u8]) -> Option<T> {
+        match serde_json::from_slice(payload) {
+            Ok(value) => Some(value),
+            Err(e) => {
+                if self.warned.insert(topic.to_string()) {
+                    tracing::warn!("{topic}: unreadable payload ({e}); ignored");
+                }
+                None
+            }
+        }
+    }
+
+    fn on_message(&mut self, topic: &str, payload: &[u8]) {
+        let cleared = payload.is_empty();
+        match topics::classify_published(&self.prefix, topic) {
+            Published::Status => {
+                let status = if cleared {
+                    None
+                } else {
+                    let Some(status) = self.parse::<payload::Status>(topic, payload) else {
+                        return;
+                    };
+                    Some(status)
+                };
+                let schema = status.as_ref().map(|s| s.schema);
+                self.state.write().status = status;
+                self.check_schema(schema);
+                self.observer.refresh(&self.state);
+            }
+            Published::Stats => {
+                let stats = if cleared { None } else { self.parse(topic, payload) };
+                self.state.write().stats = stats;
+            }
+            Published::Pairing => {
+                if cleared {
+                    self.state.write().pairing = None;
+                } else if let Some(pairing) = self.parse::<payload::Pairing>(topic, payload) {
+                    self.state.write().pairing = Some(pairing.clone());
+                    self.observer.pairing(&self.state, &pairing);
+                }
+            }
+            Published::Rsp(id) => {
+                if !self.rpcs.contains_key(&id) {
+                    return; // another client's answer
+                }
+                let Some(rsp) = self.parse::<RpcResponse>(topic, payload) else {
+                    return;
+                };
+                if let Some(rpc) = self.rpcs.remove(&id) {
+                    let _ = rpc.reply.send(if rsp.ok {
+                        Ok(rsp.data)
+                    } else {
+                        Err(RpcError::Failed(rsp.error.unwrap_or_default()))
+                    });
+                }
+            }
+            Published::Node(addr) => {
+                if cleared {
+                    self.registry.remove(&addr);
+                    self.states.remove(&addr);
+                    self.pending.remove(&addr);
+                } else {
+                    let Some(node) = self.parse::<payload::Node>(topic, payload) else {
+                        return;
+                    };
+                    self.registry.insert(addr, node);
+                }
+                self.rebuild(addr);
+                let nodes = self.state.nodes();
+                self.observer.registry(&self.state, &nodes);
+            }
+            Published::State(addr, prop) => {
+                if cleared {
+                    if let Some(states) = self.states.get_mut(&addr) {
+                        states.remove(&prop);
+                    }
+                    self.rebuild(addr);
+                    return;
+                }
+                let Some(state) = self.parse::<payload::State>(topic, payload) else {
+                    return;
+                };
+                let sample = StateSample {
+                    addr,
+                    prop: prop.clone(),
+                    value: state.value.clone(),
+                    ts: state.ts,
+                };
+                self.states.entry(addr).or_default().insert(prop, state);
+                self.rebuild(addr);
+                self.observer.node_state(&self.state, &sample);
+            }
+            Published::Event(addr, prop) => {
+                if let Some(event) = self.parse::<payload::PropEvent>(topic, payload) {
+                    let sample = EventSample {
+                        addr,
+                        prop,
+                        value: event.value,
+                        count: event.count,
+                        counter: event.counter,
+                        ts: event.ts,
+                    };
+                    self.observer.node_event(&self.state, &sample);
+                }
+            }
+            Published::ShellRsp(addr) => {
+                if let Some(rsp) = self.parse::<payload::ShellRsp>(topic, payload) {
+                    self.observer.shell(&self.state, addr, &rsp);
+                }
+            }
+            Published::ShellPending(addr) => {
+                if cleared {
+                    self.pending.remove(&addr);
+                } else {
+                    let Some(entries) = self.parse(topic, payload) else {
+                        return;
+                    };
+                    self.pending.insert(addr, entries);
+                }
+                self.rebuild(addr);
+                let nodes = self.state.nodes();
+                self.observer.registry(&self.state, &nodes);
+            }
+            // Requests (ours and other clients'), the debug uplinks and the radio samples: read
+            // by the phases that show them (the MQTT ring and the radio page, GT3).
+            Published::Cmd
+            | Published::Set(..)
+            | Published::Uplink(_)
+            | Published::ShellReq(_)
+            | Published::Radio(_)
+            | Published::Other => {}
+        }
+    }
+
+    /// `gateway/status`'s schema against ours: one side was built from another checkout.
+    fn check_schema(&mut self, theirs: Option<u32>) {
+        let Some(target) = self.link.as_ref().map(|l| l.target.clone()) else {
+            return;
+        };
+        let current = self.state.link();
+        match theirs {
+            Some(theirs) if theirs != payload::SCHEMA => {
+                let mismatch = LinkState::SchemaMismatch {
+                    theirs,
+                    ours: payload::SCHEMA,
+                };
+                if current != mismatch {
+                    self.set_link(mismatch);
+                }
+            }
+            _ if matches!(current, LinkState::SchemaMismatch { .. }) && self.connected => {
+                self.set_link(LinkState::Connected { target });
+            }
+            _ => {}
+        }
+    }
+
+    /// Bring node `addr`'s `NodeState` in line with the retained data.
+    fn rebuild(&mut self, addr: u32) {
+        let node = self.registry.get(&addr).map(|node| NodeState {
+            node: node.clone(),
+            addr_num: addr,
+            pending: self.pending.get(&addr).cloned().unwrap_or_default(),
+            states: self.states.get(&addr).cloned().unwrap_or_default(),
+        });
+        let mut s = self.state.write();
+        match node {
+            Some(node) => {
+                s.nodes.insert(addr, node);
+            }
+            None => {
+                s.nodes.remove(&addr);
+            }
+        }
+    }
+
+    fn rpc(
+        &mut self,
+        op: String,
+        params: serde_json::Value,
+        timeout: Duration,
+        reply: Sender<Result<serde_json::Value, RpcError>>,
+    ) {
+        let link = match &self.link {
+            Some(link) if self.connected => link,
+            _ => {
+                let _ = reply.send(Err(RpcError::LinkDown));
+                return;
+            }
+        };
+        self.next_rpc += 1;
+        let id = format!("hub-{}-{}", self.rpc_session, self.next_rpc);
+        debug_assert!(payload::valid_request_id(&id));
+        let request = RpcRequest {
+            id: id.clone(),
+            op,
+            params,
+        };
+        let body = match serde_json::to_vec(&request) {
+            Ok(body) => body,
+            Err(e) => {
+                let _ = reply.send(Err(RpcError::Failed(e.to_string())));
+                return;
+            }
+        };
+        let topic = topics::gateway_cmd(&self.prefix);
+        if link
+            .client
+            .try_publish(topic, QoS::AtLeastOnce, false, body)
+            .is_err()
+        {
+            let _ = reply.send(Err(RpcError::LinkDown));
+            return;
+        }
+        self.rpcs.insert(
+            id,
+            PendingRpc {
+                deadline: Instant::now() + timeout,
+                reply,
+            },
+        );
+    }
+
+    fn expire_rpcs(&mut self) {
+        let now = Instant::now();
+        let expired: Vec<String> = self
+            .rpcs
+            .iter()
+            .filter(|(_, rpc)| rpc.deadline <= now)
+            .map(|(id, _)| id.clone())
+            .collect();
+        for id in expired {
+            if let Some(rpc) = self.rpcs.remove(&id) {
+                let _ = rpc.reply.send(Err(RpcError::Timeout));
+            }
+        }
+    }
+
+    /// Check, save and take on new settings. What the gateway runs with (the mode, the dongle,
+    /// the broker, the prefix in local mode) takes effect at the next start: a started gateway
+    /// cannot be stopped. In remote mode a new broker or prefix reconnects the link at once.
+    fn save_settings(&mut self, new: Settings) -> Result<Applied, String> {
+        // Checked as given: validation would quietly replace what the user has to correct.
+        new.check()?;
+        let new = new.validated();
+        new.save(&self.state.paths.settings())
+            .map_err(|e| format!("saving {}: {e}", self.state.paths.settings().display()))?;
+        let old = {
+            let mut s = self.state.write();
+            s.first_run = false;
+            std::mem::replace(&mut s.settings, Arc::new(new.clone()))
+        };
+        self.observer.settings_changed(&self.state, &old, &new);
+        let remote = old.gateway.mode == GatewayMode::Remote && new.gateway.mode == GatewayMode::Remote;
+        if remote && (old.remote != new.remote || old.prefix != new.prefix) {
+            self.prefix = topics::normalize_prefix(&new.prefix);
+            self.connect_remote(&new);
+            return Ok(Applied::Now);
+        }
+        let restart = old.gateway != new.gateway || old.broker != new.broker || old.prefix != new.prefix;
+        Ok(if restart {
+            Applied::AtNextStart
+        } else {
+            Applied::Now
+        })
+    }
+}

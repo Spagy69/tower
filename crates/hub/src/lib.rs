@@ -3,13 +3,28 @@
 //! this computer, with the embedded MQTT broker) or reaches a remote one, reads the radio network
 //! through the MQTT API as a client, keeps the settings and holds the data folder's lock.
 //!
+//! ```text
+//!  supervisor ─┐ (local mode: the start, a refusal,    ┌── ServiceState (an RwLock snapshot)
+//!  link ───────┼─▶ HubMsg ─▶ hub thread (the writer) ──┼── Observer (the app's window events)
+//!  Service ────┘   the device's log; the MQTT tree)    └── RPC answers
+//! ```
+//!
 //! The design is docs/architecture.md, *The service*; the work, `gui/TASKS.md` (GT1). A library:
 //! it never prints, its notices are `tracing` events.
 
+mod hub;
+mod link;
 pub mod lock;
+pub mod observer;
+mod service;
 pub mod settings;
 pub mod simulate;
+pub mod state;
+mod supervisor;
 
 pub use lock::{Holder, InstanceLock};
+pub use observer::{Observer, Silent};
+pub use service::{Applied, RpcError, Service, ServiceConfig, StartError};
 pub use settings::Settings;
+pub use state::ServiceState;
 pub use tower_host::paths::Paths;
