@@ -1,0 +1,39 @@
+[package]
+name = "tower-hub"
+version = "0.0.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "The headless service of HARDWARIO TOWER's host side: the gateway it supervises, the MQTT link it reads the radio network through, its settings and its lock. TOWER Playground runs it; no UI of its own."
+
+# Library only: it never prints; its notices are `tracing` events (the app writes them to its log).
+[dependencies]
+# The data folder (`paths`), shared with the CLI.
+tower-host.workspace = true
+# The gateway it supervises, the MQTT API's topics and payloads, the broker's access policy. The
+# embedded broker is the app's default: a user with a dongle needs no other program.
+tower-mqtt = { workspace = true, features = ["embedded-broker"] }
+# The simulated dongle speaks the console's management records and the radio's envelopes.
+tower-protocol.workspace = true
+postcard = { workspace = true, features = ["use-std"] }
+heapless.workspace = true
+# The settings' local backup stamp.
+chrono.workspace = true
+# The REST API token, the link's client id.
+getrandom.workspace = true
+# The service's own MQTT client (the link), as tower-mqtt builds it.
+rumqttc.workspace = true
+# `rc`: the snapshot shares the settings (`Arc<Settings>`) and serializes them.
+serde = { workspace = true, features = ["std", "rc"] }
+serde_json.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+# Each test gets a data folder of its own.
+tempfile = "3"
+
+# Safe Rust only: the host libraries need no unsafe code of their own.
+[lints.rust]
+unsafe_code = "deny"

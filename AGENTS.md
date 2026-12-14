@@ -9,12 +9,12 @@ tag-pinning discipline.
 
 **Rules here, knowledge in `docs/`.** This file governs the layout, the naming, and the changes
 that span several components. A component with rules of its own (`firmware/`, `cli/`, `hil/`,
-`crates/protocol/`, `crates/flasher/`, `crates/mqtt/`) has an `AGENTS.md` next to its code (with
-a `CLAUDE.md` stub importing it, which Claude Code loads when it works in that directory); when
-you work inside one, read and obey it too. Those files hold only the rules for working there and
-never repeat this one. Everything else, the guides, designs, APIs and bench records, lives in
-[`docs/`](docs/README.md), by component, mirroring the code (`docs/firmware/`, `docs/cli/`,
-`docs/hil/`, `docs/protocol.md`, ...). A component's `README.md` is a few lines: what the
+`crates/protocol/`, `crates/flasher/`, `crates/mqtt/`, `crates/hub/`) has an `AGENTS.md` next to
+its code (with a `CLAUDE.md` stub importing it, which Claude Code loads when it works in that
+directory); when you work inside one, read and obey it too. Those files hold only the rules for
+working there and never repeat this one. Everything else, the guides, designs, APIs and bench
+records, lives in [`docs/`](docs/README.md), by component, mirroring the code (`docs/firmware/`,
+`docs/cli/`, `docs/hil/`, `docs/protocol.md`, ...). A component's `README.md` is a few lines: what the
 directory is, how to build or run it, and links into `docs/`. New documentation goes to
 `docs/` and into its index, never into a README or an `AGENTS.md`.
 
@@ -50,6 +50,7 @@ prefixed packages; the Rust crate name is `tower_X`).
 | `crates/flasher` | `tower-flasher` | The flasher, around the STM32 ROM bootloader: UART (AN3155) flash / erase / verify, chip info, readout protection, NRST/BOOT0 reset pulses; USB DFU (AN3156) for the Core Module r1.x, which has no USB-UART bridge. Library only; its front end is `tower`. |
 | `crates/host` | `tower-host` | The host side of the framed console, shared by `tower` and TOWER Playground: serial port selection and reset pulses (`port`), the console session (the boot `Hello`, shell responses, completions, the schema-tag gate: `session`), the management channel (`mgmt`), terminal-safe text (`term`), the data folder `com.hardwario.tower` (`paths`). Library only; it never prints (its notices are `tracing` events). |
 | `crates/mqtt` | `tower-mqtt` | The host MQTT bridge, shared by `tower` and TOWER Playground: the sans-IO bridge engine, its serial and MQTT threads, the embedded rumqttd broker and its TLS front end (feature `embedded-broker`), the MQTT API's topics and payloads (held against `docs/cli/mqtt-api.md` by the contract test), cable pairing, the RPC client of `tower nodes` / `tower net`, `Gateway::start`. Library only; it never prints. |
+| `crates/hub` | `tower-hub` | The headless service of the host side, run by TOWER Playground (later by `tower` headless, D26): the data folder's lock (`tower.lock`), `settings.json`, the local gateway it supervises (`tower_mqtt::Gateway`) or the remote one it reaches, the MQTT link it reads the network through as a client, the `Observer` the app turns into window events, a simulated dongle for work without hardware. Library only; it never prints. Its first part is GT1; the GUI's phases add to it (`gui/TASKS.md`). |
 | `crates/rules` | `tower-rules` | The sans-IO rules engine of the host side: the rule data TOWER Playground edits (`rules.json`), the engine (the World, timers routed to their rule, event de-duplication) and the `Rule` trait a rule written in Rust implements. serde only, no I/O, no clock. A skeleton until phase 5 (`gui/TASKS.md`, GT6): a data rule does not act yet. |
 | `firmware/` | `tower-sdk` (lib `tower`) | Embassy firmware SDK for the Core Module, `examples/` (demos) and `apps/` (TOWER IoT Kit products). Its **own Cargo workspace** (thumbv6m + flip-link). |
 | `cli/` | `tower-cli` (bin `tower`) | Host CLI/TUI: logs, events, shell, flash / erase / reset / chip, the `tower gateway` radio-to-MQTT bridge, `tower nodes` / `tower net`. Version 1.2.0. |

@@ -61,6 +61,16 @@ impl Paths {
     pub fn shell_history(&self) -> PathBuf {
         self.root.join("history")
     }
+
+    /// The app's settings (`settings.json`, owned by `tower-hub`).
+    pub fn settings(&self) -> PathBuf {
+        self.root.join("settings.json")
+    }
+
+    /// The lock a running instance holds (`tower.lock`, see `tower-hub`'s `lock`).
+    pub fn lock(&self) -> PathBuf {
+        self.root.join("tower.lock")
+    }
 }
 
 /// [`Paths::resolve`]'s order, over its inputs (pure): an explicit folder, the environment's,
@@ -110,5 +120,7 @@ mod tests {
         let paths = resolve_with(p("/d"), None, None, None, true).unwrap();
         assert_eq!(paths.root(), Path::new("/d/simulated"));
         assert_eq!(paths.shell_history(), Path::new("/d/simulated/history"));
+        assert_eq!(paths.settings(), Path::new("/d/simulated/settings.json"));
+        assert_eq!(paths.lock(), Path::new("/d/simulated/tower.lock"));
     }
 }

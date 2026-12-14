@@ -6296,6 +6296,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "tower-hub"
+version = "0.0.0"
+dependencies = [
+ "chrono",
+ "getrandom 0.4.3",
+ "heapless",
+ "postcard",
+ "rumqttc",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tower-host",
+ "tower-mqtt",
+ "tower-protocol",
+ "tracing",
+]
+
+[[package]]
 name = "tower-kv"
 version = "0.0.0"
 dependencies = [
