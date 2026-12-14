@@ -305,11 +305,14 @@ the first round, the bench and the release dry run still wait
 - [x] sha2 0.11.1 -> 0.11.3 on `main` in the host and firmware lockfiles (the fuzz one has no
       sha2), postcard held: only sha2's version and checksum moved; postcard, postcard-schema,
       postcard-derive and serde untouched, so the schema tags did not move; `just notices`
-- [x] postcard 1.2.0 (#20, #21, #22 for the fuzz harness) stays visible: no Dependabot ignore,
-      the PRs stay open; the maintainer revisits the RAM and flash limits soon
+      (ece5182)
+- [x] postcard 1.2.0 (#22 for the fuzz harness; #20 and #21, which Dependabot replaced after the
+      sha2 bump by #27 (firmware) and #28 (host), postcard alone) stays visible: no Dependabot
+      ignore, the PRs stay open; the maintainer revisits the RAM and flash limits soon
 - [x] TypeScript 7 (#24): `svelte-check` 4.7.9, the newest, accepts TypeScript `^5.0.0 ||
       ^6.0.0` only, so `npm ci` fails (ERESOLVE). `.github/dependabot.yml` ignores TypeScript's
       majors in `/gui` until a svelte-check release accepts 7; #24 closed with the reason
+      (7a441ea)
 - [x] Rust 1.100.1 (#12): `rust-toolchain.toml`, `RUST_TOOLCHAIN` in the four workflows (ci,
       release, fuzz, mutants), `rust-version` in both workspaces, the docs that name the version
       (`trim-paths` is still unstable on 1.100.1). New lints: clippy's `duplicated_attributes`
@@ -318,7 +321,8 @@ the first round, the bench and the release dry run still wait
       cargo's new `unused_workspace_dependencies` on `tower-rules` (no member uses it yet: the
       entry goes, and comes back with `tower-hub`, GT1). Firmware on 1.100.1 against 1.99.1,
       same tree: RAM unchanged, flash 8 to 112 B smaller on the r2 (`radio_control` 3376 B free,
-      `radio_thermostat` 5168 B), -20 to +80 B on the r1
+      `radio_thermostat` 5168 B), -20 to +80 B on the r1 (33062e4; CI green on it, every job;
+      Dependabot closed #12)
 - [x] Node 26 (#26, `@types/node` 26), looked at and not taken: Node 24 ("Krypton") is still a
       supported LTS line (to 2028-04), 26 ("Lithium") the active one; nothing in the app's tree
       needs 26 (vitest accepts 24 or 26, Vite 22.12 or later), and `@types/node` follows the floor

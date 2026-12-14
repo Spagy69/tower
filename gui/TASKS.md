@@ -133,6 +133,8 @@ Status: open (after GT2)
 - [ ] `set_property` validation in the back end (range, settable, kind known, gateway down)
 - [ ] The shell surface (`send_shell`, `drop_queued`, `list_queue`, `shell-response`,
       `shell-pending`)
+- [ ] The MQTT message ring in the hub (sequence numbers, both directions, secrets redacted;
+      moved here from GT1, 2026-12-14)
 - [ ] The MQTT page (the ring, filters, pins, the publish form, `mqtt_watch` on an external
       broker, export)
 - [ ] Preview and smoke cases for every state of the phase
@@ -165,29 +167,6 @@ Status: open (after T38 and GT1)
 flow runs in simulated mode in CI; every nav entry exists ("Coming in a later version" on the
 unbuilt pages).
 
-### GT1. The service skeleton (`crates/hub`)
-
-Status: open (after T37)
-
-- [ ] `paths` in `tower-host` (the data folder `com.hardwario.tower`, `--data-dir`,
-      `TOWER_DATA_DIR`, the portable mode, `simulated/`)
-- [ ] `lock` (`tower.lock`, `File::try_lock`, the holder's program and pid)
-- [ ] `settings` (the file of the architecture; tests: atomic save, unknown keys kept, an
-      unknown version loads field by field; `broker_access` validation on save)
-- [ ] `state` (`ServiceState`), `Observer` + `Silent`, `Service::start` / `shutdown` (tests with
-      tempfile data dirs)
-- [ ] The supervisor (local mode: `Gateway::start`, refusals, restart on loss, device log lines)
-- [ ] The link (the rumqttc consumer of `{prefix}#`, `classify_published`, the payload parsers
-      shared with the engine, the topic-coverage contract test over `docs/cli/mqtt-api.md`)
-- [ ] RPC over `gateway/cmd` / `gateway/rsp/{id}` with minted ids and timeouts
-- [ ] The MQTT ring with sequence numbers, both directions, secrets redacted
-- [ ] `simulate` (the fake dongle driving the real engine and broker)
-- [ ] `crates/hub/AGENTS.md` + `CLAUDE.md`; rows in the layout tables and `docs/README.md`;
-      `docs/test-strategy.md` (the topic-coverage test)
-
-**Done when.** `Service::start` with `Silent` runs the simulated gateway end to end (registry,
-states, events, pairing, RPC) in a test with a tempfile data dir; `just check` green.
-
 ## Decided
 
 - **GD5. Dashboard cards per node or per property.** Options: (a) one card per node in phase 4
@@ -218,3 +197,17 @@ states, events, pairing, RPC) in a test with a tempfile data dir; `just check` g
 ## Done
 
 (Highest number first; one line each.)
+
+- **GT1. The service skeleton** (`crates/hub`, `tower-hub`): the data folder's lock and
+  `settings.json`; `topics::classify_published` in `tower-mqtt`, held against the MQTT API
+  page's topic table by the contract test; a `Device` seam under `tower_mqtt::Gateway`
+  (`Gateway::start_on`, `broker_addr`, the broker identity's password) and the simulated dongle
+  (`simulate::FakeDongle`, one node per standard kind, `Pace::DEMO` / `FAST`); the service
+  (`Service::start` / `rpc` / `save_settings` / `shutdown`, the hub thread as the state's one
+  writer, the `Observer` and `Silent`), the supervisor of the local gateway (Searching, Refused,
+  Busy, Lost with their retry rules; no restart, as a started gateway cannot be stopped, so its
+  settings apply at the next start), the MQTT link reading `{prefix}#`, RPC over `gateway/cmd`.
+  The end-to-end test runs the simulated network in a temporary data folder in about 2 s. The
+  MQTT message ring moved to GT3 (the maintainer). `just check` green (1118 tests). Not yet run
+  on a real dongle: GT2's bench. Done 2026-12-14 (67f5550, a94858e, def5748, 2cec43d, and the
+  docs commit after them).

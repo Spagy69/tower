@@ -9,7 +9,8 @@ the dashboard generated from the property tables, the IPC contract, the delivery
 [gui/design.md](gui/design.md); what the previous generation's Node-RED flows did, and why the
 app bundles no Node-RED, is in [gui/node-red.md](gui/node-red.md).
 
-**Status (2026-12-09; decisions updated 2026-12-10).** A design written before any GUI code exists.
+**Status (2026-12-09; decisions updated 2026-12-10; *The service* brought in line with what GT1
+built on 2026-12-14).** A design written before the GUI code; the service's first part exists.
 Nothing in it is a commitment except the decisions recorded in [TASKS.md](../TASKS.md): D21 (no
 bundled Node-RED), D22 (the crate names), D23 (one release line), D24 (the name and the identifier),
 D25 (the release profile), D26 (the headless hub, later); and in [gui/TASKS.md](../gui/TASKS.md):
@@ -264,45 +265,74 @@ down, engine death, device log lines). Why:
 5. Cost: a loopback hop and a JSON parse per message (16 nodes, QoS 1): negligible.
 
 `payload.rs` and `topics.rs` are shared public types in `tower-mqtt`, so the consumer and the
-publisher have one definition. A new `topics::classify_published(prefix, topic) ->
-Published::{Status, Stats, Pairing, Node(addr), State(addr, prop), Event(addr, prop),
-Uplink(addr), ShellPending(addr), ShellRsp(addr), Radio(kind), Other}` mirrors `classify`; a
-contract-style test in the hub walks the MQTT API page's topic table and asserts every row is
-handled (the Markdown helpers of `engine/tests/contract.rs` are copied or exposed under a
-`test-util` feature).
+publisher have one definition. `topics::classify_published(prefix, topic) ->
+Published::{Status, Stats, Pairing, Cmd, Rsp(id), Node(addr), State(addr, prop), Event(addr,
+prop), Set(addr, prop), Uplink(addr), ShellReq(addr), ShellRsp(addr), ShellPending(addr),
+Radio(Rssi | Rx | Tx), Other}` mirrors `classify` (strict: a topic of another shape is `Other`).
+The test that every row of the MQTT API page's topic table is classified lives in tower-mqtt's
+contract test (`every_documented_topic_is_classified`), next to the Markdown helpers it needs,
+instead of copying them into the hub; it also holds every topic the engine publishes in a
+session against a documented row.
 
 ### Threads and channels
 
 ```
 local mode:
-  [tower_mqtt::Gateway threads: serial, mqtt, ticker, engine]   owned by the supervisor
-  [rumqttd broker thread (+ tls_front)]                         owned by the supervisor
-  supervisor thread  --GwEvent{Starting, Running{port, addr, fw}, Refused(r), Lost(err), Log(line)}--+
-  link thread (rumqttc loop, subscribed {prefix}#)  --LinkEvent{Up, Down{err}, Message{topic, payload, retain}}--+
-  tick (crossbeam `tick`, 1 s)  -----------------------------------------------------------------+--> hub thread
-  HubMsg{Init, SettingsChanged{old, new}, Rpc{req, reply}, Publish{..}, RulesReplaced, Shutdown}--+   (one consumer,
-                                                                                                      crossbeam select!)
-  hub thread --> ServiceState (registry, latest values, link, gateway, broker, api)
+  [tower_mqtt::Gateway threads: serial (or the simulated device), mqtt, ticker, engine]
+  [rumqttd broker threads (+ tls_front)]                    started by the supervisor
+  supervisor thread --HubMsg::{Gateway(state), Broker(state), BrokerReady(addr), GatewayLog(line)}--+
+  link thread (rumqttc, subscribed {prefix}#) --HubMsg::Link{generation, Up | Down(err) | Message}--+--> hub thread
+  Service methods --HubMsg::{Rpc{op, params, timeout, reply}, Settings{settings, reply}, Shutdown}--+   (one std mpsc
+                                                                                                        consumer)
+  hub thread --> ServiceState (an RwLock'd Snapshot: settings, gateway, link, broker, status,
+                 stats, pairing, nodes with their pending queue and latest states)
+             --> Observer (the GUI: webview events; later the CLI: log lines)
+  later phases:
              --> store (SQLite writer, one transaction per batch; retention hourly)
              --> tower_rules::Engine --> Set: publish nodes/{addr}/set/{prop}
                                         Notify: Observer::notification
                                         Webhook: the webhooks thread (ureq, bounded queue of 64)
-             --> Observer (the GUI: webview events; later the CLI: log lines)
   api-server thread: axum on a current-thread tokio runtime, its own read-only SQLite connection,
                      control through HubMsg
 ```
 
-Remote mode: no supervisor, no broker; the link dials the remote target (TLS through
-`tower_mqtt::tls`). `Mode::Session` (later, the CLI): link only, nothing recorded, settings
-read, no lock. The supervisor restarts the gateway on loss, which answers Playground's "no
-reconnect" complaint. RPC path: the hub holds a rumqttc `Client` clone, publishes `gateway/cmd`
-with a minted id, keeps `pending: HashMap<id, Sender<RpcResponse>>`, matches `gateway/rsp/{id}`
-from the link stream, times out on the tick. Every outbound publish (rules, the explorer's
-publish form, RPC) passes the hub as a `HubMsg::Publish`, so the one place mirrors it into the
-explorer feed and `payload::redact_secrets` applies.
+One std channel instead of a crossbeam `select!` over several (built in GT1): the messages are
+few and small, and the hub's 250 ms receive timeout is the clock of the RPC deadlines and the
+5 s refresh, so neither crossbeam nor a ticker thread is needed. A link is replaced, never
+reconfigured: each carries a generation and the hub drops what an old one still sends. On every
+connect the link subscribes again (rumqttc starts a clean session) and the hub clears its mirror
+of the retained topics, which the broker then replays, so a node removed while the link was down
+does not linger. `gateway/status`'s `schema` against `payload::SCHEMA` turns the link state into
+`SchemaMismatch`.
 
-One hub iteration: take the first message from the link, the control channel or the ticker,
-then drain the link channel with `try_recv` up to 256; parse each message with
+Remote mode: no supervisor, no broker; the link dials the remote target (TLS through
+`tower_mqtt::tls`; the client identity's password still comes from the environment). A link the
+settings cannot set up (half a login, an unreadable TLS file) is `Failed` and not retried.
+`Mode::Session` (later, the CLI): link only, nothing recorded, settings read, no lock.
+
+The supervisor (local mode) acts by the outcome of a start: no dongle, or several and the
+settings name none, is `Searching` (again every 3 s); a refusal (other firmware, another schema,
+a mute device) is `Refused`, tried again only when the USB serial ports change, so a node on the
+cable is not probed over and over; a port open elsewhere is `Busy` (every 3 s); wrong settings
+are `Lost` without a retry; anything else (the broker's port taken) is `Lost`, again every 10 s.
+Unplugging a running dongle is not a loss: the bridge reopens the port itself and the state
+shows `serial_up: false`. A started gateway cannot be stopped: its threads hold each other's
+channels and rumqttd has no shutdown, so they and the broker's port end with the process (the
+app's end, GD2). Hence the supervisor starts one gateway at most (a crashed engine stays
+`Lost`), and the settings it runs with (the mode, the dongle, the broker, the prefix) apply at
+the next start (`save_settings` answers `Applied::AtNextStart`); a remote link reconnects at
+once. GT4's gateway pause while a dongle is flashed needs a real stop in `tower-mqtt` first.
+
+RPC path: the hub publishes `gateway/cmd` through the link's rumqttc `Client` with a minted id
+(`hub-<run>-<n>`), keeps `HashMap<id, (deadline, reply)>`, matches `gateway/rsp/{id}` from the
+link stream and times out on its clock; `RpcError` tells a link that is down (nothing sent) from
+one that dropped before the answer, a timeout, the gateway's error text and a stopped service.
+`Service::rpc` blocks, so the app calls it off the UI thread. Every outbound publish (rules, the
+explorer's publish form, RPC) passes the hub, so the one place mirrors it into the explorer feed
+(GT3) and `payload::redact_secrets` applies.
+
+One hub iteration (the target, once the store and the rules exist): take the first message,
+then drain the link's with `try_recv` up to 256; parse each message with
 `classify_published` and the `payload` types (an unparsable payload is logged once per topic and
 dropped); write the batch to the store in one transaction (a store error is logged, the loop
 continues: history is best effort); feed the rules engine in arrival order, then every due timer
@@ -312,43 +342,51 @@ The hub body runs under `catch_unwind` with a restart counter (tower-bridge's `h
 restart the engine is rebuilt from `rules.json`, the World re-seeds from retained state, timers
 are lost and logged. The service lives in the app process and stops with it: closing the window
 quits the app on every OS (GD2), so nothing runs while TOWER Playground is closed. `shutdown`
-stops the gateway, flushes the store and drops pending timers and webhooks; unattended
-automation is the headless hub of D26.
+stops the link and the supervisor, answers pending RPCs with `Stopped`, releases the lock (and,
+with their phases, flushes the store and drops pending timers and webhooks); a started local
+gateway stays until the process ends (above). Unattended automation is the headless hub of D26.
 
-The MQTT explorer feed is a ring of the last N messages (default 10 000, setting
-`mqtt_log_size` 1 000 to 100 000) in the hub with sequence numbers, both directions, secrets
-redacted; the GUI loads it once and follows events, reloading on a sequence gap.
+The MQTT explorer feed (GT3, moved there from GT1 on 2026-12-14) is a ring of the last N
+messages (default 10 000, setting `mqtt_log_size` 1 000 to 100 000) in the hub with sequence
+numbers, both directions, secrets redacted; the GUI loads it once and follows events, reloading
+on a sequence gap.
 
 ### The Observer trait
 
 Methods with empty default bodies, run on the hub thread after the state was updated, return
-quickly, never call back and wait (tower-bridge's contract):
+quickly, never call back and wait (tower-bridge's contract). GT1 built the first eleven; the
+others come with the phases that produce what they carry:
 
 ```rust
 pub trait Observer: Send + Sync + 'static {
-    fn refresh(&self, state: &ServiceState) {}                              // also every 5 s
-    fn gateway(&self, state: &ServiceState, gw: &GatewayState) {}           // Off | Searching | Starting{port} | Running{port, addr, firmware, version} | Refused{reason} | Busy{port} | Lost{error}
-    fn link(&self, state: &ServiceState, link: &LinkState) {}               // Disconnected | Connecting{target, error} | Connected{target, schema} | SchemaMismatch{theirs, ours}
+    fn refresh(&self, state: &ServiceState) {}                              // also every 5 s, and on gateway/status
+    fn gateway(&self, state: &ServiceState, gw: &GatewayState) {}           // Off | Searching{reason} | Starting{port} | Running{port, addr, serial_up} | Refused{port, reason} | Busy{port, error} | Lost{error}
+    fn link(&self, state: &ServiceState, link: &LinkState) {}               // Disconnected | Connecting{target, error} | Connected{target} | Failed{target, error} | SchemaMismatch{theirs, ours}
     fn broker(&self, state: &ServiceState, broker: &BrokerState) {}         // Off | Listening{addr, tls, login} | Error{message}
-    fn registry(&self, state: &ServiceState, nodes: &[NodeInfo]) {}         // from retained nodes/{addr} (+ shell/pending)
+    fn registry(&self, state: &ServiceState, nodes: &[NodeState]) {}        // from retained nodes/{addr} (+ shell/pending, state/*)
     fn node_state(&self, state: &ServiceState, sample: &StateSample) {}     // addr, prop ("temperature/system"), value, ts
     fn node_event(&self, state: &ServiceState, event: &EventSample) {}      // addr, prop, value, count, counter, ts
     fn pairing(&self, state: &ServiceState, pairing: &payload::Pairing) {}
-    fn radio(&self, state: &ServiceState, sample: &RadioSample) {}          // throttled to the UI's rate
     fn shell(&self, state: &ServiceState, node: u32, rsp: &payload::ShellRsp) {}
-    fn mqtt_message(&self, state: &ServiceState, msg: &MqttMsg) {}          // the explorer feed, redacted, bounded
     fn gateway_log(&self, state: &ServiceState, line: &str) {}              // Event::Log, local mode only
+    fn settings_changed(&self, state: &ServiceState, old: &Settings, new: &Settings) {}
+    // later phases:
+    fn radio(&self, state: &ServiceState, sample: &RadioSample) {}          // throttled to the UI's rate
+    fn mqtt_message(&self, state: &ServiceState, msg: &MqttMsg) {}          // the explorer feed, redacted, bounded
     fn rule_fired(&self, state: &ServiceState, fired: &RuleFired) {}
     fn notification(&self, state: &ServiceState, n: &Notification) {}      // title, body, kind: the OS notification request
     fn api(&self, state: &ServiceState, api: &ApiState) {}
-    fn settings_changed(&self, state: &ServiceState, old: &Settings, new: &Settings) {}
 }
 pub struct Silent; impl Observer for Silent {}
 ```
 
-`ServiceState` mirrors tower-bridge's `state.rs`: `settings: RwLock<Arc<Settings>>`, a settings
-lock, `gateway`, `link`, `broker`, `nodes`, `latest` (or read through the engine's World),
-`api`, `paths`, `mode`, `simulated`, `program`, `version`, `hub_tx`, `observer`, `api_server`.
+`ServiceState` holds `paths`, `simulated`, `program`, `version` and one `RwLock<Snapshot>`;
+`Snapshot` (serde, what the app's IPC carries) is `settings: Arc<Settings>`, `first_run`,
+`gateway`, `link`, `broker`, the retained `status`, `stats` and `pairing`, and `nodes` (each a
+`NodeState`: the registry row, its pending shell queue, its latest `state/*` values). Readers
+take a clone (`snapshot()`, `nodes()`, `settings()`); the hub thread is the only writer and calls
+the observer after it released the lock. The rules engine's World and the API state join it in
+their phases.
 
 ### `settings.json`
 
@@ -402,7 +440,7 @@ convention, and a bare `tower/` folder is ambiguous next to other software calle
 - `tauri-plugin-single-instance` focuses the window on a second launch; skipped for
   `--simulate` / `TOWER_DATA_DIR` instances, as tower-bridge.
 - The dongle: `serialport` opens exclusively, so the second opener fails with "busy"; the GUI's
-  `GatewayState::Busy{port}` says "open by another program (tower gateway?)".
+  `GatewayState::Busy{port, error}` says "open by another program (tower gateway?)".
 - `tower nodes` / `tower net` default to `localhost:1883`: with the GUI running the gateway and
   its embedded broker, they work unchanged against the GUI. That is the coexistence contract.
 
@@ -426,15 +464,20 @@ default (chatty); a setting can add them later.
 
 ### Development without hardware
 
-`--simulate` / `TOWER_SIMULATE=1`: the supervisor starts a `simulate::FakeDongle` thread that
-drives a real `tower_mqtt::engine::Engine` with scripted serial frames (Hello, uplinks of one
-node per kind, mgmt records; the contract test has the vocabulary) through the real embedded
-broker, so the hub, the rules, the store and the GUI run end to end on a laptop and in CI.
-Pairing windows "join" a sixth node after a few seconds with a SAS; `set` echoes as a state
-after 1 s (listening) or at the next simulated uplink (sleeping); data folder
-`<data>/simulated/`. It is also the "Try the demo" of the first run and what the maintainer runs
-for screenshots of the real app. The webview's own mocked preview (design.md, *i18n and
-testing*) is separate: it mocks the IPC in TypeScript and needs no Rust.
+`--simulate` / `TOWER_SIMULATE=1`: the supervisor starts the real bridge on a
+`simulate::FakeDongle` instead of a serial port (`Gateway::start_on(config, port, Box<dyn
+Device>, info)`; the `Device` trait is the dongle side of the bridge, a serial port in
+`Gateway::start`). The fake dongle answers every management op the engine sends (records in
+postcard, as the firmware), and its nodes (one unnamed node per standard kind, sleeping or
+listening as the kind is) introduce themselves with `NodeInfo` and full reports, then report
+drifting values, now and then an event, and take their downlinks (a `set` comes back as a report
+after 600 ms on a listening node, at the next uplink on a sleeping one; a shell line is answered
+`ok (simulated)`). So the real engine, the real embedded broker, the hub and the GUI run end to
+end on a laptop and in CI. A pairing window joins a new node after a few seconds with a SAS.
+`simulate::Pace` sets the speed: `DEMO` (an uplink every 10 to 15 s) for the app, `FAST` for
+the tests. Data folder `<data>/simulated/`. It is also the "Try the demo" of the first run and
+what the maintainer runs for screenshots of the real app. The webview's own mocked preview
+(design.md, *i18n and testing*) is separate: it mocks the IPC in TypeScript and needs no Rust.
 
 ## The rules engine (`tower-rules`)
 
