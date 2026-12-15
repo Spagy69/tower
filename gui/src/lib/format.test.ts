@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ago, explain, health, nameBytes, remaining, shortAddr, uptime } from "./format";
+import { ago, clock, explain, health, nameBytes, remaining, shortAddr, uptime } from "./format";
 import { cs } from "./i18n/cs";
 import { en } from "./i18n/en";
 import type { Node } from "./types";
@@ -56,5 +56,12 @@ describe("format", () => {
     expect(explain(en, { code: "timeout", message: "x" })).toBe(en.errors.timeout);
     expect(explain(en, { code: "failed", message: "unknown node" })).toBe("unknown node");
     expect(explain(en, "plain")).toBe("plain");
+  });
+});
+
+describe("clock", () => {
+  it("shows the local time with milliseconds", () => {
+    const at = new Date(2026, 11, 14, 9, 5, 7, 42).getTime();
+    expect(clock(at)).toBe("09:05:07.042");
   });
 });

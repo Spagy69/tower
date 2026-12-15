@@ -69,3 +69,10 @@ export function health(node: Node, nowS: number): Health {
   if (silent <= 4 * period + 60) return "late";
   return "lost";
 }
+
+/** A message's time of day with milliseconds, `HH:MM:SS.mmm` (local time). */
+export function clock(tsMs: number): string {
+  const d = new Date(tsMs);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}.${String(d.getMilliseconds()).padStart(3, "0")}`;
+}

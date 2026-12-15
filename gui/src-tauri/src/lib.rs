@@ -51,6 +51,9 @@ pub fn run() {
             commands::reboot_gateway,
             commands::get_gateway_log,
             commands::save_settings,
+            commands::get_mqtt_log,
+            commands::mqtt_publish,
+            commands::clear_mqtt_log,
         ])
         .setup(move |app| {
             setup(app, simulated);

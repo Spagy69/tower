@@ -14,6 +14,7 @@
   import { live } from "./lib/live.svelte";
   import { theme } from "./lib/theme.svelte";
   import ComingSoon from "./views/ComingSoon.svelte";
+  import Mqtt from "./views/Mqtt.svelte";
   import Nodes from "./views/Nodes.svelte";
 
   type Tab = "dashboard" | "nodes" | "rules" | "history" | "mqtt" | "devices" | "connect" | "settings" | "manual";
@@ -137,6 +138,8 @@
       <div class="center muted">{t().common.loading}</div>
     {:else if tab === "nodes"}
       <Nodes />
+    {:else if tab === "mqtt"}
+      <Mqtt />
     {:else}
       {#key tab}<ComingSoon title={t().nav[current.key]} icon={current.icon} />{/key}
     {/if}

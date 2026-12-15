@@ -8,6 +8,7 @@
 //   &nodes=0..5                                          how many nodes (5 by default)
 //   &pairing=open|joined                                 a pairing window open, or a join to confirm
 //   &simulated=1                                         the simulated mode's banner
+//   &mqtt=empty|quiet                                    no MQTT messages, or no new ones
 //   &lang=en|cs  &theme=system|light|dark
 
 import { emit } from "@tauri-apps/api/event";
@@ -19,6 +20,7 @@ import type {
   GatewayState,
   LanguagePref,
   LinkState,
+  MqttMessage,
   Node,
   PairingResult,
   PairingState,
@@ -194,6 +196,80 @@ const LOG = [
   "12:00:02 node 0x0000ab10: NodeInfo radio_button",
 ];
 
+/** The MQTT ring the mock keeps: the retained tree at start, then a state or an event every 2 s. */
+const mqttMode = params.get("mqtt");
+let mqttSeq = 0;
+let mqtt: MqttMessage[] = [];
+
+function directionOf(topic: string): MqttMessage["direction"] {
+  if (!topic.startsWith("tower/")) return "other";
+  const rest = topic.slice("tower/".length);
+  return /^(gateway\/cmd|nodes\/[^/]+\/(set\/[^/]+|shell\/req))$/.test(rest) ? "to_gateway" : "from_gateway";
+}
+
+function mqttMessage(
+  topic: string,
+  payload: string,
+  opts: { retained?: boolean; ours?: boolean; qos?: number } = {},
+): MqttMessage {
+  const size = new TextEncoder().encode(payload).length;
+  return {
+    seq: ++mqttSeq,
+    ts_ms: Date.now(),
+    topic,
+    payload,
+    size,
+    truncated: false,
+    retained: opts.retained ?? false,
+    qos: opts.qos ?? 1,
+    direction: directionOf(topic),
+    ours: opts.ours ?? false,
+  };
+}
+
+function pushMqtt(m: MqttMessage) {
+  mqtt = [...mqtt, m].slice(-settings.mqtt_log_size);
+  void emit("mqtt-messages", [m]);
+}
+
+if (mqttMode !== "empty") {
+  const s = snapshot();
+  if (s.status) mqtt.push(mqttMessage("tower/gateway/status", JSON.stringify(s.status), { retained: true }));
+  if (s.stats) mqtt.push(mqttMessage("tower/gateway/stats", JSON.stringify(s.stats), { retained: true }));
+  for (const n of nodes) {
+    const { states: _states, heard_ts: _heard, addr_num: _num, pending: _pending, ...info } = n;
+    mqtt.push(mqttMessage(`tower/nodes/${n.addr}`, JSON.stringify(info), { retained: true }));
+    mqtt.push(
+      mqttMessage(`tower/nodes/${n.addr}/state/heartbeat`, JSON.stringify({ value: 900, ts: now() }), {
+        retained: true,
+      }),
+    );
+  }
+  mqtt.push({ ...mqttMessage("sensors/attic/raw", ""), payload: null, size: 6 });
+  if (mqttMode !== "quiet") {
+    let i = 0;
+    setInterval(() => {
+      const n = nodes[i++ % Math.max(nodes.length, 1)];
+      if (!n) return;
+      if (n.kind === "button") {
+        pushMqtt(
+          mqttMessage(
+            `tower/nodes/${n.addr}/event/button`,
+            JSON.stringify({ value: "click", count: 1, counter: 1200 + i, ts: now() }),
+          ),
+        );
+      } else {
+        const value = Math.round((20 + Math.sin(i / 3) * 2) * 10) / 10;
+        pushMqtt(
+          mqttMessage(`tower/nodes/${n.addr}/state/temperature`, JSON.stringify({ value, ts: now() }), {
+            retained: true,
+          }),
+        );
+      }
+    }, 2000);
+  }
+}
+
 mockIPC(
   async (cmd, args) => {
     const a = (args ?? {}) as Record<string, unknown>;
@@ -223,6 +299,23 @@ mockIPC(
         return null;
       case "get_gateway_log":
         return LOG;
+      case "get_mqtt_log": {
+        const after = a.after == null ? 0 : Number(a.after);
+        return mqtt.filter((m) => m.seq > after);
+      }
+      case "mqtt_publish": {
+        const topic = String(a.topic);
+        const retain = Boolean(a.retain);
+        if (retain && directionOf(topic) === "to_gateway") {
+          throw { code: "retain_forbidden", message: "retained request" };
+        }
+        if (!online) throw { code: "link_down", message: "the MQTT link is down" };
+        pushMqtt(mqttMessage(topic, String(a.payload), { retained: false, ours: true, qos: Number(a.qos) }));
+        return null;
+      }
+      case "clear_mqtt_log":
+        mqtt = [];
+        return null;
       case "save_settings":
         Object.assign(settings, a.settings);
         return { settings, applied: "now" };

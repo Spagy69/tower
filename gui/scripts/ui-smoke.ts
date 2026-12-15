@@ -80,6 +80,59 @@ const CASES: Case[] = [
       await page.getByText("Coming in a later version").waitFor();
     },
   },
+  {
+    query: "nodes=2&mqtt=",
+    ready: "kitchen",
+    steps: async (page) => {
+      await page.locator('[data-tab="mqtt"]').click();
+      await page.getByText("gateway/status", { exact: true }).waitFor();
+      // The mock streams a message every 2 s; the first is the button's.
+      await page.getByText("nodes/0x0000ab10/event/button").first().waitFor({ timeout: 6_000 });
+      const filter = page.getByRole("searchbox", { name: "Filter" });
+      await filter.fill("nodes/+/event/#");
+      await page.getByText("gateway/status", { exact: true }).waitFor({ state: "detached" });
+      await filter.fill("");
+      // An open row stops following; what arrives meanwhile is counted, and a publish follows again.
+      await page.locator(".row button.line").first().click();
+      await page.locator('[data-action="newest"]').waitFor({ timeout: 6_000 });
+      await page.getByRole("combobox", { name: "Topic" }).fill("tower/nodes/0x0000ab10/set/led");
+      await page.getByRole("textbox", { name: "Payload" }).fill('{"value":true}');
+      if (!(await page.getByRole("switch", { name: "Retain", exact: true }).isDisabled()))
+        throw new Error("Retain is offered for a request topic");
+      await page.getByRole("button", { name: "Publish", exact: true }).click();
+      await page.getByText("Published", { exact: true }).waitFor();
+      await page.locator('[data-action="newest"]').waitFor({ state: "detached" });
+      await page.waitForFunction(() => {
+        const list = document.querySelector(".list");
+        return !!list && list.scrollHeight - list.scrollTop - list.clientHeight < 24;
+      });
+      const row = page.locator(".row", { hasText: "nodes/0x0000ab10/set/led" });
+      await row.locator("button.line").click();
+      await row.getByRole("button", { name: "Pin" }).click();
+      await page.locator('.pin[data-topic="tower/nodes/0x0000ab10/set/led"]').waitFor();
+      await page.locator('[data-action="pause"]').click();
+      await page.locator('[data-action="resume"]').click();
+    },
+  },
+  {
+    query: "mqtt=empty",
+    ready: "kitchen",
+    steps: async (page) => {
+      await page.locator('[data-tab="mqtt"]').click();
+      await page.getByText("No messages yet").waitFor();
+    },
+  },
+  {
+    query: "lang=cs&mqtt=quiet&theme=dark",
+    ready: "Spárovat uzel",
+    steps: async (page) => {
+      await page.locator('[data-tab="mqtt"]').click();
+      await page.getByText("gateway/status", { exact: true }).waitFor();
+      await page.getByRole("button", { name: "Publikovat", exact: true }).waitFor();
+      await page.getByRole("radio", { name: "Do brány" }).click();
+      await page.getByText("Filtru neodpovídá žádná zpráva.").waitFor();
+    },
+  },
 ];
 
 /** Text that only a rendering bug puts on screen. */

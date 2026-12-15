@@ -175,3 +175,24 @@ export interface Saved {
   settings: Settings;
   applied: "now" | "at_next_start";
 }
+
+/** Which way an MQTT message goes, seen from the gateway (`tower_hub::Direction`). */
+export type Direction = "to_gateway" | "from_gateway" | "other";
+
+/** One message of the MQTT explorer's feed (`tower_hub::MqttMessage`). */
+export interface MqttMessage {
+  /** Counts up for the service's life; a gap means messages were missed. */
+  seq: number;
+  /** Unix milliseconds. */
+  ts_ms: number;
+  topic: string;
+  /** Text with secret values blanked; `null` for a binary payload. */
+  payload: string | null;
+  size: number;
+  truncated: boolean;
+  retained: boolean;
+  qos: number;
+  direction: Direction;
+  /** Published by this app. */
+  ours: boolean;
+}

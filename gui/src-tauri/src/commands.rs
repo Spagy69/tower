@@ -9,7 +9,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use tauri::State;
 use tower_hub::state::{BrokerState, GatewayState, LinkState, NodeState};
-use tower_hub::{Applied, RpcError, Service, Settings, payload};
+use tower_hub::{Applied, MqttMessage, PublishError, RpcError, Service, Settings, payload};
 
 use crate::observer::AppObserver;
 
@@ -45,6 +45,21 @@ impl From<RpcError> for CmdError {
             RpcError::Timeout => "timeout",
             RpcError::Failed(_) => "failed",
             RpcError::Stopped => "stopped",
+        };
+        Self {
+            code: Some(code),
+            message: e.to_string(),
+        }
+    }
+}
+
+impl From<PublishError> for CmdError {
+    fn from(e: PublishError) -> Self {
+        let code = match &e {
+            PublishError::LinkDown => "link_down",
+            PublishError::RetainForbidden => "retain_forbidden",
+            PublishError::Invalid(_) => "invalid",
+            PublishError::Stopped => "stopped",
         };
         Self {
             code: Some(code),
@@ -200,4 +215,33 @@ pub async fn save_settings(state: State<'_, AppState>, settings: Settings) -> Cm
         code: Some("invalid"),
         message,
     })
+}
+
+/// The MQTT explorer's feed after sequence number `after` (all without it), oldest first.
+#[tauri::command(rename_all = "snake_case")]
+pub fn get_mqtt_log(state: State<'_, AppState>, after: Option<u64>) -> CmdResult<Vec<MqttMessage>> {
+    Ok(state.service()?.state().mqtt_log(after))
+}
+
+/// Publish from the explorer's form.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn mqtt_publish(
+    state: State<'_, AppState>,
+    topic: String,
+    payload: String,
+    qos: u8,
+    retain: bool,
+) -> CmdResult<()> {
+    let service = state.service()?;
+    let sent = tauri::async_runtime::spawn_blocking(move || {
+        service.publish(&topic, payload.into_bytes(), qos, retain)
+    })
+    .await?;
+    Ok(sent?)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub fn clear_mqtt_log(state: State<'_, AppState>) -> CmdResult<()> {
+    state.service()?.clear_mqtt_log();
+    Ok(())
 }

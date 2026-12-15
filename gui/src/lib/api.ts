@@ -10,6 +10,7 @@ import type {
   GatewayStats,
   GatewayStatus,
   LinkState,
+  MqttMessage,
   Node,
   PairingResult,
   PairingState,
@@ -29,6 +30,11 @@ export const api = {
   rebootGateway: () => invoke<void>("reboot_gateway"),
   gatewayLog: (limit = 200) => invoke<string[]>("get_gateway_log", { limit }),
   saveSettings: (settings: Settings) => invoke<Saved>("save_settings", { settings }),
+  /** The MQTT explorer's feed after sequence number `after` (all without it). */
+  mqttLog: (after?: number) => invoke<MqttMessage[]>("get_mqtt_log", { after: after ?? null }),
+  mqttPublish: (topic: string, payload: string, qos: number, retain: boolean) =>
+    invoke<void>("mqtt_publish", { topic, payload, qos, retain }),
+  clearMqttLog: () => invoke<void>("clear_mqtt_log"),
 };
 
 export interface Events {
@@ -42,6 +48,8 @@ export interface Events {
   pairing: PairingState;
   "gateway-log": string;
   "settings-changed": Settings;
+  /** New messages of the MQTT explorer's feed, in batches. */
+  "mqtt-messages": MqttMessage[];
 }
 
 export function on<K extends keyof Events>(event: K, handler: (payload: Events[K]) => void): Promise<UnlistenFn> {

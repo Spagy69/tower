@@ -2,28 +2,57 @@
 //! are the hub's own serde types, so the front end's `lib/types.ts` mirrors `tower_hub::state`.
 
 use std::collections::VecDeque;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use tauri::{AppHandle, Emitter};
 use tower_hub::payload::{self, Pairing, ShellRsp};
 use tower_hub::state::{
     BrokerState, EventSample, GatewayState, LinkState, NodeState, ServiceState, StateSample,
 };
-use tower_hub::{Observer, Settings};
+use tower_hub::{MqttMessage, Observer, Settings};
 
 /// The gateway log lines kept for the Nodes page's "Gateway log".
 const LOG_LINES: usize = 200;
 
+/// The MQTT explorer's messages go to the window in batches this often: one event per message
+/// would cost a webview round trip each when a gateway reconnects and replays its retained tree.
+const MQTT_BATCH_EVERY: Duration = Duration::from_millis(100);
+
 pub struct AppObserver {
     app: AppHandle,
     log: Mutex<VecDeque<String>>,
+    /// MQTT messages waiting for the next batch.
+    mqtt: Arc<Mutex<Vec<MqttMessage>>>,
 }
 
 impl AppObserver {
     pub fn new(app: AppHandle) -> Self {
+        let mqtt: Arc<Mutex<Vec<MqttMessage>>> = Arc::default();
+        {
+            let (app, mqtt) = (app.clone(), mqtt.clone());
+            // Lives as long as the app (the process ends it).
+            let spawned = std::thread::Builder::new()
+                .name("mqtt-batches".into())
+                .spawn(move || {
+                    loop {
+                        std::thread::sleep(MQTT_BATCH_EVERY);
+                        let batch = std::mem::take(&mut *mqtt.lock().unwrap_or_else(|e| e.into_inner()));
+                        if !batch.is_empty()
+                            && let Err(e) = app.emit("mqtt-messages", batch)
+                        {
+                            tracing::debug!("emitting mqtt-messages: {e}");
+                        }
+                    }
+                });
+            if let Err(e) = spawned {
+                tracing::warn!("the MQTT explorer gets no live messages: {e}");
+            }
+        }
         Self {
             app,
             log: Mutex::new(VecDeque::with_capacity(LOG_LINES)),
+            mqtt,
         }
     }
 
@@ -113,5 +142,12 @@ impl Observer for AppObserver {
 
     fn settings_changed(&self, _: &ServiceState, _old: &Settings, new: &Settings) {
         self.emit("settings-changed", new);
+    }
+
+    fn mqtt_message(&self, _: &ServiceState, message: &MqttMessage) {
+        self.mqtt
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(message.clone());
     }
 }

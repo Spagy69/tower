@@ -19,6 +19,39 @@ Task status: `open`, `in progress`, `waiting (GDn)` (blocked on a decision), `do
 
 ## In progress
 
+### GT3. Phase 2: control and see
+
+Status: in progress (2026-12-14), the MQTT ring and page first: they rest on the MQTT API,
+not on the GUI's plan, so they are unlikely to change while the official plan is pending; the
+rest of the phase after GT2.
+
+- [ ] The node detail (State with `TopicInfo`, Controls with pending, Settings, live Events, the
+      Remote shell, Danger)
+- [ ] The property tables in the snapshot (`kinds`), `props.ts` (`widgetFor`, `health`,
+      `groupByAccess`, `labelOf`), `PropertyWidget` and its five widgets, `pending.svelte.ts`
+- [ ] `set_property` validation in the back end (range, settable, kind known, gateway down)
+- [ ] The shell surface (`send_shell`, `drop_queued`, `list_queue`, `shell-response`,
+      `shell-pending`)
+- [x] The MQTT message ring in the hub (sequence numbers, both directions, secrets redacted;
+      moved here from GT1, 2026-12-14; done 2026-12-14)
+  - [x] The ring (`mqtt_log_size`), `#` on the embedded broker, `Observer::mqtt_message`
+  - [x] Publishing through the hub (the bridge's retain refusals), clear; tests on the
+        simulated dongle
+- [ ] The MQTT page (the ring, filters, pins, the publish form, `mqtt_watch` on an external
+      broker, export)
+  - [x] The commands and the batched `mqtt-messages` event
+  - [x] The page: head, toolbar (filter with wildcards, node, direction, retained,
+        auto-scroll), pinned topics, the list, the publish form; `en` + `cs`
+  - [x] Unit tests (topic filter, ring), preview mocks, smoke cases
+  - [x] Tried with the dongle (2026-12-14: sets published from the page reached a node and its
+        `state` confirmations came back; the hidden-row bug it found is fixed)
+  - [ ] Later: export (needs a save dialog plugin), `mqtt_watch` (needs remote mode)
+- [ ] Preview and smoke cases for every state of the phase
+
+**Done when.** A relay is switched from the detail with the pending state clearing on the node's
+report; a remote shell line runs; the MQTT page shows the `set` the GUI sent. Deferred: charts,
+history, rules.
+
 ### GT2. Phase 1: the shell and the Nodes page
 
 Status: in progress (2026-12-14). Order: the Tauri side on the hub service and the Nodes page
@@ -167,27 +200,6 @@ Status: open (after GT3)
 
 **Done when.** A fresh Core Module becomes a `radio_climate` node from the app alone and is
 paired by cable; a dongle on another schema is reflashed from the banner. Deferred: the console.
-
-### GT3. Phase 2: control and see
-
-Status: open (after GT2)
-
-- [ ] The node detail (State with `TopicInfo`, Controls with pending, Settings, live Events, the
-      Remote shell, Danger)
-- [ ] The property tables in the snapshot (`kinds`), `props.ts` (`widgetFor`, `health`,
-      `groupByAccess`, `labelOf`), `PropertyWidget` and its five widgets, `pending.svelte.ts`
-- [ ] `set_property` validation in the back end (range, settable, kind known, gateway down)
-- [ ] The shell surface (`send_shell`, `drop_queued`, `list_queue`, `shell-response`,
-      `shell-pending`)
-- [ ] The MQTT message ring in the hub (sequence numbers, both directions, secrets redacted;
-      moved here from GT1, 2026-12-14)
-- [ ] The MQTT page (the ring, filters, pins, the publish form, `mqtt_watch` on an external
-      broker, export)
-- [ ] Preview and smoke cases for every state of the phase
-
-**Done when.** A relay is switched from the detail with the pending state clearing on the node's
-report; a remote shell line runs; the MQTT page shows the `set` the GUI sent. Deferred: charts,
-history, rules.
 
 ## Decided
 
