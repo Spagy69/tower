@@ -44,14 +44,14 @@
     values: { label: string; value: string }[];
   }
   const NODES: Node[] = [
-    { id: "836d19839558", name: "Kuchyň – klima", fw: "radio-climate-monitor", version: "2.4.0", rssi: -62, battery: 92, seen: "před 12 s", online: true,
+    { id: "836d19839558", name: "Kuchyň - klima", fw: "radio-climate-monitor", version: "2.4.0", rssi: -62, battery: 92, seen: "před 12 s", online: true,
       values: [{ label: "Teplota", value: "22,9 °C" }, { label: "Vlhkost", value: "42 %" }, { label: "Osvětlení", value: "477 lx" }, { label: "Tlak", value: "1000,8 hPa" }] },
-    { id: "836d1983a1f0", name: "Obývák – tlačítko", fw: "radio-push-button", version: "2.4.0", rssi: -71, battery: 78, seen: "před 4 min", online: true,
+    { id: "836d1983a1f0", name: "Obývák - tlačítko", fw: "radio-push-button", version: "2.4.0", rssi: -71, battery: 78, seen: "před 4 min", online: true,
       values: [{ label: "Stisků", value: "17" }, { label: "Teplota", value: "21,4 °C" }] },
-    { id: "836d19830c12", name: "Garáž – relé", fw: "radio-power-controller", version: "2.3.1", rssi: -84, battery: null, seen: "před 31 s", online: true,
+    { id: "836d19830c12", name: "Garáž - relé", fw: "radio-power-controller", version: "2.3.1", rssi: -84, battery: null, seen: "před 31 s", online: true,
       values: [{ label: "Relé", value: "Zapnuto" }, { label: "LED pásek", value: "40 %" }] },
-    { id: "836d19837e55", name: "Sklep – PIR", fw: "radio-motion-detector", version: "2.2.0", rssi: -93, battery: 15, seen: "před 3 h", online: false,
-      values: [{ label: "Pohyb", value: "—" }] },
+    { id: "836d19837e55", name: "Sklep - PIR", fw: "radio-motion-detector", version: "2.2.0", rssi: -93, battery: 15, seen: "před 3 h", online: false,
+      values: [{ label: "Pohyb", value: "-" }] },
   ];
   const nodes = $derived(dongle === "ready" || dongle === "demo" ? NODES : []);
   const online = $derived(nodes.filter((n) => n.online).length);
@@ -301,7 +301,7 @@
     {:else}
       <div class="view">
         <header class="page-head"><h1>{tab === "manual" ? "Návod" : "Nastavení"}</h1></header>
-        <div class="card empty-hero"><Icon name={tab === "manual" ? "book" : "sliders"} size={32} stroke={1.5} /><p class="muted">Stejná stránka jako v TOWER Bridge – převzít beze změn.</p></div>
+        <div class="card empty-hero"><Icon name={tab === "manual" ? "book" : "sliders"} size={32} stroke={1.5} /><p class="muted">Stejná stránka jako v TOWER Bridge - převzít beze změn.</p></div>
       </div>
     {/if}
   </main>

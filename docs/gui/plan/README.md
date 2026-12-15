@@ -1,4 +1,4 @@
-# TOWER Playground – mockup
+# TOWER Playground - mockup
 
 Clickable mockup of phase 1 (Overview, Dongle, Devices) built from TOWER Bridge components
 and styles (`hardwario/tower-bridge`), plus screenshots in `mockup/`.
