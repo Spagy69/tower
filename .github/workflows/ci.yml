@@ -133,14 +133,14 @@ jobs:
   #     macOS and Linux do); every OS builds the bundle and compiles the crate against its own
   #     WebView. In dev mode (no `custom-protocol`) the crate embeds no bundle, so clippy and the
   #     tests need no `dist`. ubuntu-22.04 keeps the AppImage's glibc floor (the release builds
-  #     there too).
+  #     there too); ubuntu-24.04 checks the app on a current distribution.
   gui:
     name: desktop app (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, macos-latest, windows-latest]
+        os: [ubuntu-22.04, ubuntu-24.04, macos-latest, windows-latest]
     defaults:
       run:
         working-directory: gui
