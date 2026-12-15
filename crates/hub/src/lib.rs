@@ -15,6 +15,7 @@
 mod hub;
 mod link;
 pub mod lock;
+pub mod mqtt_log;
 pub mod observer;
 mod service;
 pub mod settings;
@@ -23,8 +24,9 @@ pub mod state;
 mod supervisor;
 
 pub use lock::{Holder, InstanceLock};
+pub use mqtt_log::{Direction, MqttMessage};
 pub use observer::{Observer, Silent};
-pub use service::{Applied, RpcError, Service, ServiceConfig, StartError};
+pub use service::{Applied, PublishError, RpcError, Service, ServiceConfig, StartError};
 pub use settings::Settings;
 pub use state::ServiceState;
 pub use tower_host::paths::{DIR_ENV, Paths};

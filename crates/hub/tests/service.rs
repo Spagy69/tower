@@ -11,7 +11,8 @@ use tower_hub::settings::GatewayMode;
 use tower_hub::simulate::Pace;
 use tower_hub::state::{EventSample, GatewayState, LinkState};
 use tower_hub::{
-    Observer, Paths, RpcError, Service, ServiceConfig, ServiceState, Settings, Silent, StartError,
+    Direction, MqttMessage, Observer, Paths, PublishError, RpcError, Service, ServiceConfig, ServiceState,
+    Settings, Silent, StartError,
 };
 use tower_protocol::props;
 
@@ -120,6 +121,102 @@ fn a_simulated_network_shows_up_and_answers() {
     wait_for(&service, 10, "the joined node in the registry", |s| {
         s.nodes().len() == props::KINDS.len() + 1
     });
+
+    assert!(service.shutdown(Duration::from_secs(5)));
+}
+
+/// Counts the MQTT explorer's messages it hears.
+#[derive(Default)]
+struct Feed(Mutex<usize>);
+
+impl Observer for Feed {
+    fn mqtt_message(&self, _state: &ServiceState, _message: &MqttMessage) {
+        *self.0.lock().unwrap() += 1;
+    }
+}
+
+#[test]
+fn the_mqtt_feed_holds_both_directions_once() {
+    let (_dir, paths) = folder(|_| {});
+    let feed = Arc::new(Feed::default());
+    let service = start(&paths, true, feed.clone()).unwrap();
+    wait_for(&service, 15, "the gateway online", |s| {
+        s.snapshot().status.is_some_and(|st| st.state == "online")
+    });
+    let log = |topic: &str| -> Vec<MqttMessage> {
+        service
+            .state()
+            .mqtt_log(None)
+            .into_iter()
+            .filter(|m| m.topic == topic)
+            .collect()
+    };
+
+    // The gateway's status (live here: the link subscribes before the bridge publishes it, so
+    // the broker does not flag it as a retained replay).
+    wait_for(&service, 5, "the status in the feed", |s| {
+        s.mqtt_log(None).iter().any(|m| m.topic == "tower/gateway/status")
+    });
+    let status = &log("tower/gateway/status")[0];
+    assert!(!status.ours, "{status:?}");
+    assert_eq!(status.direction, Direction::FromGateway);
+
+    // An RPC: our request once (the broker's echo is not a second entry), the gateway's answer.
+    service
+        .rpc("node_list", json!({}), Duration::from_secs(5))
+        .unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    let cmds = log("tower/gateway/cmd");
+    assert_eq!(cmds.len(), 1, "{cmds:?}");
+    assert!(
+        cmds[0].ours && cmds[0].direction == Direction::ToGateway,
+        "{cmds:?}"
+    );
+    let answers = service
+        .state()
+        .mqtt_log(None)
+        .into_iter()
+        .filter(|m| m.topic.starts_with("tower/gateway/rsp/"))
+        .count();
+    assert_eq!(answers, 1);
+
+    // The publish form: anything on the embedded broker (it reads `#`), once.
+    service
+        .publish("elsewhere/test", b"hello".to_vec(), 0, false)
+        .unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    let mine = log("elsewhere/test");
+    assert_eq!(mine.len(), 1, "{mine:?}");
+    assert_eq!((mine[0].ours, mine[0].direction), (true, Direction::Other));
+    assert_eq!(mine[0].payload.as_deref(), Some("hello"));
+
+    // What the bridge would refuse, and what MQTT cannot publish.
+    assert_eq!(
+        service.publish("tower/gateway/cmd", b"{}".to_vec(), 1, true),
+        Err(PublishError::RetainForbidden)
+    );
+    assert!(matches!(
+        service.publish("tower/nodes/+/x", Vec::new(), 0, false),
+        Err(PublishError::Invalid(_))
+    ));
+    assert!(*feed.0.lock().unwrap() > 0, "the observer hears the feed");
+
+    // Cleared, it keeps counting.
+    let last = service.state().mqtt_log(None).last().map(|m| m.seq).unwrap();
+    service.clear_mqtt_log();
+    wait_for(&service, 5, "the feed cleared", |s| {
+        s.mqtt_log(None).iter().all(|m| m.seq > last)
+    });
+    service
+        .publish("elsewhere/test", b"again".to_vec(), 0, false)
+        .unwrap();
+    assert!(
+        service
+            .state()
+            .mqtt_log(Some(last))
+            .iter()
+            .any(|m| m.payload.as_deref() == Some("again"))
+    );
 
     assert!(service.shutdown(Duration::from_secs(5)));
 }

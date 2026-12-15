@@ -4,12 +4,13 @@
 //! [`Snapshot`]. Every type here is plain data with serde, as the app's IPC carries it.
 
 use std::collections::BTreeMap;
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 
 use serde::Serialize;
 use tower_mqtt::payload;
 
 use crate::Paths;
+use crate::mqtt_log::{MqttLog, MqttMessage};
 use crate::settings::Settings;
 
 /// The local gateway (docs/architecture.md, *The Observer trait*).
@@ -145,6 +146,8 @@ pub struct ServiceState {
     pub program: String,
     pub version: String,
     pub(crate) inner: RwLock<Snapshot>,
+    /// The MQTT explorer's feed, apart from the snapshot (it is large and read by sequence).
+    pub(crate) mqtt: Mutex<MqttLog>,
 }
 
 impl ServiceState {
@@ -156,11 +159,13 @@ impl ServiceState {
         settings: Settings,
         first_run: bool,
     ) -> Self {
+        let mqtt = Mutex::new(MqttLog::new(settings.mqtt_log_size as usize));
         Self {
             paths,
             simulated,
             program,
             version,
+            mqtt,
             inner: RwLock::new(Snapshot {
                 settings: Arc::new(settings),
                 first_run,
@@ -196,6 +201,16 @@ impl ServiceState {
 
     pub fn link(&self) -> LinkState {
         self.read().link.clone()
+    }
+
+    /// The MQTT explorer's messages after sequence number `after` (all with `None`), oldest
+    /// first.
+    pub fn mqtt_log(&self, after: Option<u64>) -> Vec<MqttMessage> {
+        self.mqtt_ring().since(after)
+    }
+
+    pub(crate) fn mqtt_ring(&self) -> std::sync::MutexGuard<'_, MqttLog> {
+        self.mqtt.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     fn read(&self) -> std::sync::RwLockReadGuard<'_, Snapshot> {

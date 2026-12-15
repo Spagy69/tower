@@ -4,12 +4,12 @@
 //! messages are few and small, and a 250 ms receive timeout is the clock of the RPC deadlines
 //! and the periodic refresh.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use rumqttc::QoS;
 use serde::de::DeserializeOwned;
@@ -18,8 +18,9 @@ use tower_mqtt::tls::{self, ClientTlsFlags, Target};
 use tower_mqtt::topics::{self, Published};
 
 use crate::link::{self, Link, LinkEvent};
+use crate::mqtt_log::{self, Direction};
 use crate::observer::Observer;
-use crate::service::{Applied, RpcError};
+use crate::service::{Applied, PublishError, RpcError};
 use crate::settings::{GatewayMode, Settings, login};
 use crate::simulate::Pace;
 use crate::state::{BrokerState, EventSample, GatewayState, LinkState, NodeState, ServiceState, StateSample};
@@ -27,6 +28,11 @@ use crate::supervisor;
 
 /// The observer's periodic refresh.
 const REFRESH_EVERY: Duration = Duration::from_secs(5);
+
+/// How long the broker's echo of our own publish is waited for: the link subscribes to the topics
+/// it publishes to (MQTT 3.1.1 has no "no local"), so each comes back once; the feed already holds
+/// it as ours.
+const ECHO_WITHIN: Duration = Duration::from_secs(5);
 
 pub(crate) enum HubMsg {
     Gateway(GatewayState),
@@ -48,6 +54,15 @@ pub(crate) enum HubMsg {
         settings: Box<Settings>,
         reply: Sender<Result<Applied, String>>,
     },
+    /// A message from the MQTT explorer's publish form.
+    Publish {
+        topic: String,
+        payload: Vec<u8>,
+        qos: u8,
+        retain: bool,
+        reply: Sender<Result<(), PublishError>>,
+    },
+    ClearMqttLog,
     Shutdown,
 }
 
@@ -80,6 +95,8 @@ pub(crate) struct Hub {
     next_rpc: u64,
     /// Topics whose payload could not be read: each is logged once.
     warned: HashSet<String>,
+    /// What we published lately, to know the broker's echo (topic, payload, when).
+    sent: VecDeque<(String, Vec<u8>, Instant)>,
 }
 
 impl Hub {
@@ -111,6 +128,7 @@ impl Hub {
             rpc_session: session.iter().map(|b| format!("{b:02x}")).collect(),
             next_rpc: 0,
             warned: HashSet::new(),
+            sent: VecDeque::new(),
         };
         match settings.gateway.mode {
             GatewayMode::Local => {
@@ -165,7 +183,8 @@ impl Hub {
                     tls: None,
                 };
                 match login(&settings.broker.username, &settings.broker.password, "broker") {
-                    Ok(creds) => self.connect(&target, creds.as_ref()),
+                    // The embedded broker is ours: the explorer sees everything on it.
+                    Ok(creds) => self.connect(&target, creds.as_ref(), "#".into()),
                     Err(error) => self.set_link(LinkState::Failed {
                         target: target.url(),
                         error,
@@ -183,6 +202,16 @@ impl Hub {
             HubMsg::Settings { settings, reply } => {
                 let _ = reply.send(self.save_settings(*settings));
             }
+            HubMsg::Publish {
+                topic,
+                payload,
+                qos,
+                retain,
+                reply,
+            } => {
+                let _ = reply.send(self.publish(&topic, payload, qos, retain));
+            }
+            HubMsg::ClearMqttLog => self.state.mqtt_ring().clear(),
             HubMsg::Shutdown => {}
         }
     }
@@ -192,14 +221,15 @@ impl Hub {
         self.observer.link(&self.state, &link);
     }
 
-    /// Replace the link with one to `target`.
-    fn connect(&mut self, target: &Target, creds: Option<&tower_mqtt::mqtt::Credentials>) {
+    /// Replace the link with one to `target`, reading `filter`.
+    fn connect(&mut self, target: &Target, creds: Option<&tower_mqtt::mqtt::Credentials>, filter: String) {
         if let Some(old) = self.link.take() {
             old.stop();
         }
         self.connected = false;
         self.generation += 1;
-        match link::start(self.generation, target, creds, &self.prefix, self.tx.clone()) {
+        self.sent.clear();
+        match link::start(self.generation, target, creds, filter, self.tx.clone()) {
             Ok(link) => {
                 let target = link.target.clone();
                 self.link = Some(link);
@@ -232,7 +262,10 @@ impl Hub {
         let target = tls::resolve_target(&spec, &flags).map_err(|e| format!("{e:#}"));
         let creds = login(&remote.username, &remote.password, "remote broker");
         match (target, creds) {
-            (Ok(target), Ok(creds)) => self.connect(&target, creds.as_ref()),
+            (Ok(target), Ok(creds)) => {
+                let filter = format!("{}#", self.prefix);
+                self.connect(&target, creds.as_ref(), filter)
+            }
             (Err(error), _) | (_, Err(error)) => {
                 if let Some(old) = self.link.take() {
                     old.stop();
@@ -279,7 +312,17 @@ impl Hub {
                     let _ = rpc.reply.send(Err(RpcError::LinkLost));
                 }
             }
-            LinkEvent::Message { topic, payload } => self.on_message(&topic, &payload),
+            LinkEvent::Message {
+                topic,
+                payload,
+                retained,
+                qos,
+            } => {
+                if !self.is_echo(&topic, &payload) {
+                    self.log_mqtt(&topic, &payload, retained, qos, false);
+                }
+                self.on_message(&topic, &payload);
+            }
         }
     }
 
@@ -503,12 +546,13 @@ impl Hub {
         let topic = topics::gateway_cmd(&self.prefix);
         if link
             .client
-            .try_publish(topic, QoS::AtLeastOnce, false, body)
+            .try_publish(topic.as_str(), QoS::AtLeastOnce, false, body.clone())
             .is_err()
         {
             let _ = reply.send(Err(RpcError::LinkDown));
             return;
         }
+        self.sent_ours(&topic, &body, false, 1);
         self.rpcs.insert(
             id,
             PendingRpc {
@@ -516,6 +560,80 @@ impl Hub {
                 reply,
             },
         );
+    }
+
+    /// Publish a message of the explorer's form. The bridge refuses a retained request (the
+    /// MQTT API, *Retained*), so that is refused here before it reaches the broker.
+    fn publish(&mut self, topic: &str, payload: Vec<u8>, qos: u8, retain: bool) -> Result<(), PublishError> {
+        if topic.is_empty() || topic.contains(['+', '#', '\0']) {
+            return Err(PublishError::Invalid(
+                "a topic to publish to is not empty and has no wildcard (+, #)".into(),
+            ));
+        }
+        if payload.len() > tower_mqtt::mqtt::MAX_PAYLOAD {
+            return Err(PublishError::Invalid(format!(
+                "the payload is over {} KiB",
+                tower_mqtt::mqtt::MAX_PAYLOAD / 1024
+            )));
+        }
+        let qos_level = match qos {
+            0 => QoS::AtMostOnce,
+            1 => QoS::AtLeastOnce,
+            _ => return Err(PublishError::Invalid("QoS is 0 or 1".into())),
+        };
+        let class = topics::classify_published(&self.prefix, topic);
+        if retain && Direction::of(&class) == Direction::ToGateway {
+            return Err(PublishError::RetainForbidden);
+        }
+        let link = match &self.link {
+            Some(link) if self.connected => link,
+            _ => return Err(PublishError::LinkDown),
+        };
+        link.client
+            .try_publish(topic, qos_level, retain, payload.clone())
+            .map_err(|_| PublishError::LinkDown)?;
+        self.sent_ours(topic, &payload, retain, qos);
+        Ok(())
+    }
+
+    /// Our own publish, into the feed and the list the broker's echo is matched against.
+    fn sent_ours(&mut self, topic: &str, payload: &[u8], retained: bool, qos: u8) {
+        self.log_mqtt(topic, payload, retained, qos, true);
+        let now = Instant::now();
+        while self
+            .sent
+            .front()
+            .is_some_and(|(.., at)| now.duration_since(*at) > ECHO_WITHIN)
+        {
+            self.sent.pop_front();
+        }
+        self.sent.push_back((topic.to_string(), payload.to_vec(), now));
+    }
+
+    /// Whether a received message is the broker's echo of one we published (taken off the list).
+    fn is_echo(&mut self, topic: &str, payload: &[u8]) -> bool {
+        let now = Instant::now();
+        let found = self.sent.iter().position(|(t, p, at)| {
+            t == topic && p.as_slice() == payload && now.duration_since(*at) <= ECHO_WITHIN
+        });
+        found.is_some_and(|i| self.sent.remove(i).is_some())
+    }
+
+    fn log_mqtt(&mut self, topic: &str, payload: &[u8], retained: bool, qos: u8, ours: bool) {
+        let class = topics::classify_published(&self.prefix, topic);
+        let ts_ms = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |d| d.as_millis() as u64);
+        let message = self.state.mqtt_ring().push(mqtt_log::Incoming {
+            topic,
+            payload,
+            retained,
+            qos,
+            direction: Direction::of(&class),
+            ours,
+            ts_ms,
+        });
+        self.observer.mqtt_message(&self.state, &message);
     }
 
     fn expire_rpcs(&mut self) {
@@ -547,6 +665,9 @@ impl Hub {
             s.first_run = false;
             std::mem::replace(&mut s.settings, Arc::new(new.clone()))
         };
+        if old.mqtt_log_size != new.mqtt_log_size {
+            self.state.mqtt_ring().set_capacity(new.mqtt_log_size as usize);
+        }
         self.observer.settings_changed(&self.state, &old, &new);
         let remote = old.gateway.mode == GatewayMode::Remote && new.gateway.mode == GatewayMode::Remote;
         if remote && (old.remote != new.remote || old.prefix != new.prefix) {

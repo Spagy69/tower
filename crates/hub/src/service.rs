@@ -76,6 +76,33 @@ impl std::fmt::Display for RpcError {
 
 impl std::error::Error for RpcError {}
 
+/// Why [`Service::publish`] sent nothing.
+#[derive(Clone, Debug, PartialEq)]
+pub enum PublishError {
+    /// The link to the broker is down.
+    LinkDown,
+    /// A request topic (`gateway/cmd`, `nodes/+/set/+`, `nodes/+/shell/req`) published retained:
+    /// the bridge refuses it (docs/cli/mqtt-api.md).
+    RetainForbidden,
+    /// The topic, the payload or the QoS cannot be published (why, for people).
+    Invalid(String),
+    /// The service stopped.
+    Stopped,
+}
+
+impl std::fmt::Display for PublishError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::LinkDown => f.write_str("not connected to the broker"),
+            Self::RetainForbidden => f.write_str("the gateway refuses a retained request"),
+            Self::Invalid(why) => f.write_str(why),
+            Self::Stopped => f.write_str("the service stopped"),
+        }
+    }
+}
+
+impl std::error::Error for PublishError {}
+
 /// When saved settings take effect.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -158,6 +185,28 @@ impl Service {
             return Err(RpcError::Stopped);
         }
         answer.recv().unwrap_or(Err(RpcError::Stopped))
+    }
+
+    /// Publish one message (the MQTT explorer's form); it enters the explorer's feed as ours.
+    /// Returns once the message is queued on the link, not when the broker has it.
+    pub fn publish(&self, topic: &str, payload: Vec<u8>, qos: u8, retain: bool) -> Result<(), PublishError> {
+        let (reply, answer) = mpsc::channel();
+        let msg = HubMsg::Publish {
+            topic: topic.to_string(),
+            payload,
+            qos,
+            retain,
+            reply,
+        };
+        if self.tx.send(msg).is_err() {
+            return Err(PublishError::Stopped);
+        }
+        answer.recv().unwrap_or(Err(PublishError::Stopped))
+    }
+
+    /// Empty the MQTT explorer's feed (its sequence numbers keep counting).
+    pub fn clear_mqtt_log(&self) {
+        let _ = self.tx.send(HubMsg::ClearMqttLog);
     }
 
     /// Check and save new settings, and take them on (the observer hears `settings_changed`).

@@ -1,5 +1,6 @@
-//! The service's MQTT link: one rumqttc client subscribed to the whole tree (`{prefix}#`), on a
-//! thread of its own that hands every message to the hub thread. It reads what any client of the
+//! The service's MQTT link: one rumqttc client subscribed to the whole tree (`{prefix}#`; on the
+//! embedded broker everything, `#`, for the MQTT explorer), on a thread of its own that hands
+//! every message to the hub thread. It reads what any client of the
 //! MQTT API reads (docs/cli/mqtt-api.md); the hub publishes its RPC requests through the same
 //! client.
 //!
@@ -27,6 +28,8 @@ pub(crate) enum LinkEvent {
     Message {
         topic: String,
         payload: Vec<u8>,
+        retained: bool,
+        qos: u8,
     },
 }
 
@@ -45,12 +48,12 @@ impl Link {
     }
 }
 
-/// Start a link to `target`, subscribing to `{prefix}#` on every connect.
+/// Start a link to `target`, subscribing to `filter` on every connect.
 pub(crate) fn start(
     generation: u64,
     target: &Target,
     creds: Option<&Credentials>,
-    prefix: &str,
+    filter: String,
     hub: Sender<HubMsg>,
 ) -> std::io::Result<Link> {
     let mut id = [0u8; 4];
@@ -68,7 +71,6 @@ pub(crate) fn start(
     {
         let client = client.clone();
         let stop = stop.clone();
-        let filter = format!("{prefix}#");
         let host = target.host.clone();
         std::thread::Builder::new()
             .name("hub-link".into())
@@ -89,6 +91,8 @@ pub(crate) fn start(
                         Ok(Event::Incoming(Incoming::Publish(p))) => send(LinkEvent::Message {
                             topic: p.topic.clone(),
                             payload: p.payload.to_vec(),
+                            retained: p.retain,
+                            qos: p.qos as u8,
                         }),
                         Ok(_) => true,
                         Err(e) => {
