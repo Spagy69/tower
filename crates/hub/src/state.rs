@@ -10,6 +10,7 @@ use serde::Serialize;
 use tower_mqtt::payload;
 
 use crate::Paths;
+use crate::devices::Ports;
 use crate::mqtt_log::{MqttLog, MqttMessage};
 use crate::settings::Settings;
 
@@ -148,6 +149,8 @@ pub struct ServiceState {
     pub(crate) inner: RwLock<Snapshot>,
     /// The MQTT explorer's feed, apart from the snapshot (it is large and read by sequence).
     pub(crate) mqtt: Mutex<MqttLog>,
+    /// The ports the app is flashing or pairing on, kept from the supervisor (`devices`).
+    pub(crate) ports: Arc<Ports>,
 }
 
 impl ServiceState {
@@ -166,6 +169,7 @@ impl ServiceState {
             program,
             version,
             mqtt,
+            ports: Arc::default(),
             inner: RwLock::new(Snapshot {
                 settings: Arc::new(settings),
                 first_run,

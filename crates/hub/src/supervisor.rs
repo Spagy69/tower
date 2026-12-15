@@ -27,6 +27,7 @@ use tower_mqtt::engine::Event;
 use tower_mqtt::gateway::{Gateway, GatewayConfig, Link, Refusal, StartError};
 use tower_mqtt::topics;
 
+use crate::devices::Ports;
 use crate::hub::HubMsg;
 use crate::settings::Settings;
 use crate::simulate::{self, FakeDongle, Pace};
@@ -44,10 +45,11 @@ pub(crate) fn spawn(
     simulated: Option<Pace>,
     hub: Sender<HubMsg>,
     stop: Arc<AtomicBool>,
+    ports: Arc<Ports>,
 ) -> std::io::Result<()> {
     std::thread::Builder::new()
         .name("hub-supervisor".into())
-        .spawn(move || Supervisor { hub, stop }.run(&settings, simulated))?;
+        .spawn(move || Supervisor { hub, stop, ports }.run(&settings, simulated))?;
     Ok(())
 }
 
@@ -76,6 +78,8 @@ pub(crate) fn gateway_config(settings: &Settings) -> GatewayConfig {
 struct Supervisor {
     hub: Sender<HubMsg>,
     stop: Arc<AtomicBool>,
+    /// The ports the app is flashing or pairing on (kept off), and the nudge after a flash.
+    ports: Arc<Ports>,
 }
 
 /// What to do after a failed start.
@@ -117,6 +121,14 @@ impl Supervisor {
                             reason: format!("{e:#}"),
                         });
                         self.wait(Next::After(SEARCH_EVERY));
+                        continue;
+                    }
+                    Ok(port) if self.ports.is_claimed(&port) => {
+                        self.gateway(GatewayState::Busy {
+                            port: Some(port),
+                            error: "the app is flashing the Radio Dongle".into(),
+                        });
+                        self.wait(Next::After(BUSY_EVERY));
                         continue;
                     }
                     Ok(port) => {
@@ -192,7 +204,7 @@ impl Supervisor {
         let mut listed = Instant::now();
         while !self.stopped() {
             std::thread::sleep(Duration::from_millis(100));
-            if until.is_some_and(|t| Instant::now() >= t) {
+            if until.is_some_and(|t| Instant::now() >= t) || self.ports.take_nudge() {
                 return;
             }
             if let Some(before) = &ports

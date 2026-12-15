@@ -15,6 +15,8 @@ tower-host.workspace = true
 # The gateway it supervises, the MQTT API's topics and payloads, the broker's access policy. The
 # embedded broker is the app's default: a user with a dongle needs no other program.
 tower-mqtt = { workspace = true, features = ["embedded-broker"] }
+# The Devices page: flashing over the STM32 ROM bootloader.
+tower-flasher.workspace = true
 # The simulated dongle speaks the console's management records and the radio's envelopes.
 tower-protocol.workspace = true
 postcard = { workspace = true, features = ["use-std"] }

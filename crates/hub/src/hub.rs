@@ -132,7 +132,13 @@ impl Hub {
         };
         match settings.gateway.mode {
             GatewayMode::Local => {
-                supervisor::spawn(settings.clone(), simulated, hub.tx.clone(), hub.stop.clone())?;
+                supervisor::spawn(
+                    settings.clone(),
+                    simulated,
+                    hub.tx.clone(),
+                    hub.stop.clone(),
+                    hub.state.ports.clone(),
+                )?;
             }
             GatewayMode::Remote => hub.connect_remote(&settings),
         }

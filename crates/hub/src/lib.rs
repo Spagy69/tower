@@ -12,6 +12,7 @@
 //! The design is docs/architecture.md, *The service*; the work, `gui/TASKS.md` (GT1). A library:
 //! it never prints, its notices are `tracing` events.
 
+pub mod devices;
 mod hub;
 mod link;
 pub mod lock;

@@ -6542,6 +6542,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "tower-flasher",
  "tower-host",
  "tower-mqtt",
  "tower-protocol",
