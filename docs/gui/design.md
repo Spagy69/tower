@@ -3,12 +3,12 @@
 The product and the front end of TOWER Playground (T36): the sidebar and the pages, the
 banners, the dashboard generated from the property tables, the structure of the Svelte front
 end, the IPC contract between the webview and the app, i18n and testing, and the seven phases
-of its delivery. The back end (the crates, the service, the rules engine, the history store, the
-local REST API, build and release) is in [architecture.md](../architecture.md).
+of its delivery. The back end's design (`docs/architecture.md`) was removed on 2026-12-15 (T48):
+the GUI's work now comes as tasks from Hynek, and the code describes what was built.
 
 **Status (2026-12-09; decisions updated 2026-12-10).** A design written before any GUI code exists.
 Nothing in it is a commitment except the decisions recorded in [TASKS.md](../../TASKS.md) (D21 to
-D26) and [gui/TASKS.md](../../gui/TASKS.md) (GD1 to GD5; GD6 is open there). The visual style and
+D26, D29 to D33; D34 is open there). The visual style and
 the front-end structure are tower-bridge's (`github.com/hardwario/tower-bridge`, 1.1.1); its files
 are cited by name.
 
@@ -24,7 +24,7 @@ dashboard is data in `dashboard.json`, generated from the property tables in
 
 ## Closing the window
 
-The window is the app, and it behaves the same on macOS, Windows and Linux (GD2, 2026-12-10):
+The window is the app, and it behaves the same on macOS, Windows and Linux (D30, 2026-12-10):
 
 - The window opens at every launch; closing it quits the app, as do Cmd+Q and Ctrl+Q. A second
   launch while it runs brings the window to the front.
@@ -95,7 +95,7 @@ The first run: nothing paired and no dongle: the `not_found` banner and a "Getti
 with three numbered steps (plug the dongle; if it is new, flash `radio_gateway` on the Devices
 page; pair a node on the Nodes page) and "Try the demo"; the dongle online and no nodes: "No
 nodes yet" with "Pair a node" (opens the Nodes page's pairing panel). "Try the demo" relaunches
-the app in the simulated mode of architecture.md (a fake dongle driving the real engine and
+the app in the simulated mode (`tower_hub::simulate`: a fake dongle driving the real engine and
 broker; data in `<data>/simulated/`); the same mode serves CI's end-to-end run and the
 maintainer's screenshots.
 
@@ -124,7 +124,7 @@ contract below.
 - **Uses**: the retained mirror (the snapshot, then `nodes`, `node-state`, `node-event`),
   `get_history` for the sparkline and the card chart, `set_property`, `get_dashboard` /
   `save_dashboard` and the `dashboard-changed` event.
-- **Deferred** (GD5): property cards (several nodes in one chart), several pages, hidden
+- **Deferred** (D33): property cards (several nodes in one chart), several pages, hidden
   properties, titles, the gauge style, °F.
 
 ### Nodes
@@ -183,7 +183,7 @@ contract below.
 
 - **Purpose**: the "when / and only if / then" rules a user composes, the examples, the
   notifications section and the rule log: the replacement for the old Node-RED flows and Blockly
-  (D21). The data and the semantics are in architecture.md, *The rules engine*. Rules run while
+  (D21). The data is `tower-rules`' (`crates/rules`). Rules run while
   TOWER Playground is open; the page says so under its head.
 - **Page head**: "New rule"; "Examples" (the base examples, each opening the editor prefilled
   with the user's nodes substituted for the placeholder addresses).
@@ -263,7 +263,7 @@ contract below.
 ### Devices
 
 - **Purpose**: the boards on USB (the Radio Dongle and Core Modules): what each runs, flashing
-  from the matched firmware set or a file, reset, cable pairing, and the console (phase 7, GD6);
+  from the matched firmware set or a file, reset, cable pairing, and the console (phase 7, D34);
   the replacement for Playground's Firmware tab and for `tower devices`, `tower flash`, `tower
   console`.
 - **Page head**: Refresh (the list is also polled), "Boards on USB".
@@ -321,7 +321,7 @@ contract below.
 
 ### Settings
 
-Every field of `settings.json` (architecture.md, *The service*) as a page of `Section`s of
+Every field of `settings.json` (`tower_hub::settings`) as a page of `Section`s of
 `Field` rows (the label left, the value right, text fields 230 px; a sticky save-error strip).
 Each row saves on change through `save_settings`, which returns the stored `Settings`; a
 refused value (the `broker_access` policy) shows the CLI's own error text under the row.
@@ -433,7 +433,7 @@ type Card = { id: string; kind: "node"; addr: string; chart: string | null; hidd
 `dashboard-layout.svelte.ts` (from tower-bridge's `overview-layout.svelte.ts`) merges on load: a
 node without a card gets one appended ("pairing a node creates its card"), a card whose node is
 gone is dropped; saved when it differs. Phase 4 customisation: reorder, maximize, the charted
-property; later: hidden props, property cards, pages, titles, the gauge style, °F (GD5).
+property; later: hidden props, property cards, pages, titles, the gauge style, °F (D33).
 
 ## Front-end structure (`gui/src/`)
 
@@ -551,7 +551,7 @@ addr?, error?}`; `console-line {kind: log | event | shell, ts, text, id?}`; `con
 `export-progress {done, total}`.
 
 The Rust side (`gui/src-tauri/src/observer.rs`, the `AppObserver`) turns the hub's Observer
-calls (architecture.md, *The service*) into these events and drives the OS notifications.
+calls (`tower_hub::Observer`) into these events and drives the OS notifications.
 
 ### `Live` (`lib/live.svelte.ts`)
 
@@ -570,7 +570,7 @@ loaded by their pages.
 ### Languages
 
 `en` and `cs` from phase 1 (Czech is the maintainer's language and Playground's second language);
-`sk`, `de`, `pl` in phase 7 before the first public release (GD1, decided 2026-12-10).
+`sk`, `de`, `pl` in phase 7 before the first public release (D29, decided 2026-12-10).
 tower-bridge's dictionaries seed the common, settings, chart, data, units and manual sections. The
 scaffold is tower-bridge's: nested dictionaries typed from `en.ts`, `t()`, `fill()`, `plural()`,
 "System" from `app.system_language`; the test checks key, placeholder and plural parity across
@@ -615,7 +615,7 @@ checks as tower-bridge's: no page or console errors, no visible `undefined` / `N
 ## Phased delivery
 
 Seven vertical slices, each one a user can run; each ends with the smoke test green, `just
-check` green and `gui/TASKS.md` updated. T37 (the extraction) and T38 (the workspace, CI and
+check` green and `TASKS.md` updated. T37 (the extraction) and T38 (the workspace, CI and
 the release line) come before phase 1.
 
 | Phase | Pages and features | Back end needed | Deferred | Size |

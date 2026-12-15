@@ -1,6 +1,6 @@
 //! TOWER Playground, the desktop app of HARDWARIO TOWER (`docs/gui/design.md`).
 //!
-//! The window is the app (GD2): it opens at every launch and closing it quits, Tauri's default
+//! The window is the app (D30): it opens at every launch and closing it quits, Tauri's default
 //! when the last window closes, so there is no tray icon and no `prevent_exit`. Behind it runs
 //! the service (`tower-hub`): the local gateway with its embedded broker, or the link to a
 //! remote one; `observer` turns what it hears into webview events, `commands` is what the front

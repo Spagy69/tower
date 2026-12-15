@@ -1,6 +1,6 @@
 // Smoke test of the UI in the browser preview (preview.html, mocked backend): every case loads,
 // renders and passes its steps. Fails on page errors, console errors and visible "undefined",
-// "NaN" or unfilled "{placeholder}" text. The cases grow with the pages (gui/TASKS.md).
+// "NaN" or unfilled "{placeholder}" text. The cases grow with the pages (TASKS.md, T41 onwards).
 //
 //   npm run test:ui            in Chrome (Windows renders the app with Chromium)
 //   npm run test:ui:webkit     in WebKit (macOS and Linux render the app with it)

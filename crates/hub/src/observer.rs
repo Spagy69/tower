@@ -1,8 +1,8 @@
 //! What the service tells its front end (the app turns each call into a window event; later the
 //! CLI, log lines). Every method has an empty default body. They run on the hub thread after the
 //! state was updated: return quickly, never call back into the service and wait for it
-//! (tower-bridge's contract). The phases add the rest of docs/architecture.md's list (radio
-//! samples, rules, notifications, the API) with what reads them.
+//! (tower-bridge's contract). The phases add the rest (radio samples, rules, notifications, the
+//! API) with what reads them.
 
 use tower_mqtt::payload;
 

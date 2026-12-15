@@ -269,7 +269,7 @@ debounce and EXTI are covered, not only `button simulate`. Fail on a budget over
   broker (an RPC fails at once), and settings that say whether they apply now or at the next
   start. About two seconds, no hardware. **Still to do:** a refused or busy dongle (the
   supervisor's retry policy is held only by its unit tests), and the window's side once the app
-  has one (GT2).
+  has one (T41).
 - **USB plug cycling:** a power-switching hub cycling a node's and the dongle's USB while the
   gateway streams, which exercises the console teardown and rebuild (the TX ring's drain and
   wakers).

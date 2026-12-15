@@ -3,7 +3,7 @@ import { en, type Messages } from "./en";
 import type { Plural } from "./plural";
 import type { DateFormat, DecimalSeparator, TimeFormat } from "../types";
 
-// `sk`, `de` and `pl` come in phase 7 (GD1).
+// `sk`, `de` and `pl` come in phase 7 (D29).
 export type Lang = "en" | "cs";
 export type LanguagePref = "system" | Lang;
 export type { Messages, Plural };

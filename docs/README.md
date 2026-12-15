@@ -25,7 +25,6 @@ decisions.
 
 | Guide | What it covers |
 |---|---|
-| [Architecture](architecture.md) | The host crates (`host`, `mqtt`, `rules`, `hub`) and the CLI's extraction into them, the service, the rules engine, the history store, the local REST API, building and releasing the CLI and the desktop app together (the crate split, the workspace, CI and the release line are done; the service's first part is built, GT1; the store and the API are planned) |
 | [CLI](cli/cli.md) | The `tower` binary: install, usage, the gateway and MQTT bridge, flashing, exit codes |
 | [MQTT API](cli/mqtt-api.md) | The topics and payloads of `tower gateway` |
 

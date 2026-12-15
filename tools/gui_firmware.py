@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the matched firmware set of a development build of TOWER Playground (gui/TASKS.md, GT4).
+"""Build the matched firmware set of a development build of TOWER Playground (TASKS.md, T43).
 
 A release bundles the images the release workflow builds from its commit (`tower-firmware-v*`);
 a development build (`just gui-dev`) has no release to take them from, so this builds the same set

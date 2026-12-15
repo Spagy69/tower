@@ -12,7 +12,7 @@
 //! reset line) is a new session: a `Hello`, the queue emptied.
 //!
 //! Nothing here is the firmware: it is just enough of it for the app's pages, the rules and the
-//! tests to see a lively network. docs/architecture.md, *Development without hardware*.
+//! tests to see a lively network.
 
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};

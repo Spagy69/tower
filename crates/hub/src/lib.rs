@@ -9,8 +9,8 @@
 //!  Service ────┘   the device's log; the MQTT tree)    └── RPC answers
 //! ```
 //!
-//! The design is docs/architecture.md, *The service*; the work, `gui/TASKS.md` (GT1). A library:
-//! it never prints, its notices are `tracing` events.
+//! The work: TASKS.md (T40 onwards). A library: it never prints, its notices are `tracing`
+//! events.
 
 pub mod devices;
 mod hub;

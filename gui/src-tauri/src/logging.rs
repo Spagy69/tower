@@ -1,5 +1,5 @@
 //! Logging to stderr and a daily rolling file in the data folder's `logs/` (tower-bridge's
-//! `logging.rs`; docs/architecture.md, *Logging*).
+//! `logging.rs`).
 
 use std::path::Path;
 

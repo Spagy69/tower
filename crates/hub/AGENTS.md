@@ -1,8 +1,7 @@
 # tower-hub: rules for agents
 
 The headless service of the host side: what TOWER Playground runs behind its window (and later
-`tower` headless, D26). Its design is [docs/architecture.md](../../docs/architecture.md), *The
-service*; its work, [gui/TASKS.md](../../gui/TASKS.md) (GT1 onwards).
+`tower` headless, D26). Its work is in [TASKS.md](../../TASKS.md) (T40 onwards).
 
 - **A library never prints.** A notice is a `tracing` event (the app writes them to its log); an
   outcome the caller acts on is a return value (a start error, a refusal), never a log line the

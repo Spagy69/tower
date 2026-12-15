@@ -14,7 +14,7 @@ use crate::devices::Ports;
 use crate::mqtt_log::{MqttLog, MqttMessage};
 use crate::settings::Settings;
 
-/// The local gateway (docs/architecture.md, *The Observer trait*).
+/// The local gateway.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum GatewayState {

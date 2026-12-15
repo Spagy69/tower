@@ -13,7 +13,7 @@
 //!
 //! What lives there: `history` (the shell history of the CLI's console, gateway and `tower
 //! shell`; see [`Paths::shell_history`]), and the app's `settings.json`, `history.db`,
-//! `rules.json`, `dashboard.json`, `logs/`, `tower.lock` (docs/architecture.md, *Data folder*).
+//! `rules.json`, `dashboard.json`, `logs/`, `tower.lock`.
 
 use std::path::{Path, PathBuf};
 

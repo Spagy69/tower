@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A page of the plan not built yet (gui/TASKS.md lists its phase).
+  // A page of the plan not built yet (TASKS.md lists its phase).
   import Icon from "../lib/components/Icon.svelte";
   import { t } from "../lib/i18n/index.svelte";
 

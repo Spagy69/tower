@@ -33,7 +33,7 @@ loaded over the wire (`tower flash`, or SWD); there is no over-the-air update pa
 | [`crates/rules`](crates/rules) | `tower-rules` | The rules engine of the host side (no I/O, no clock): the rule data TOWER Playground edits, the engine, the `Rule` trait for rules written in Rust. |
 | [`firmware/`](firmware) | `tower-sdk` (lib `tower`) | Embassy firmware SDK, `examples/` and the TOWER IoT Kit product `apps/`. Its own Cargo workspace for `thumbv6m-none-eabi`. |
 | [`cli/`](cli) | `tower-cli` (bin `tower`) | Host CLI/TUI: logs, events, shell, flash / erase / reset / chip / protect, `tower gateway` (radio to MQTT), `tower nodes`, `tower net`. |
-| [`gui/`](gui) | `tower-gui` | TOWER Playground, the desktop app (Tauri 2 + Svelte 5): pairing, watching, rules, MQTT and flashing in one window. A skeleton for now; the design is [`docs/gui/design.md`](docs/gui/design.md), the work [`gui/TASKS.md`](gui/TASKS.md). |
+| [`gui/`](gui) | `tower-gui` | TOWER Playground, the desktop app (Tauri 2 + Svelte 5): pairing, watching, rules, MQTT and flashing in one window. A skeleton for now; the design is [`docs/gui/design.md`](docs/gui/design.md), the work in [`TASKS.md`](TASKS.md) (T36, T40 onwards). |
 | [`hil/`](hil) | `tower-hil` | HIL bench harness: builds images from `firmware/`, flashes real boards, decodes the console natively, measures power (PPK2). |
 
 **Naming rule:** the directory `crates/X` holds the package `tower-X`. Short directories,
@@ -72,7 +72,7 @@ tower/
 
 Everything is in [`docs/`](docs/README.md), by component: the firmware SDK and its subsystem
 guides (console, radio, storage, taf and the apps, the gateway, the LCD, the LED strip, PIR), the
-`tower` CLI and its MQTT API, the host architecture and the desktop app's design, the protocol
+`tower` CLI and its MQTT API, the desktop app's design, the protocol
 and the flasher, testing (HIL, fuzzing) and the security model. [TASKS.md](TASKS.md) holds the open work and the decisions.
 
 ## Quick start

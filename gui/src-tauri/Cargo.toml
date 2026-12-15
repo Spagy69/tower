@@ -19,7 +19,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = [] }
-# A second launch focuses the running window (GD2) instead of failing on the data folder's lock.
+# A second launch focuses the running window (D30) instead of failing on the data folder's lock.
 tauri-plugin-single-instance = "2"
 # The service: the gateway it supervises, the MQTT link, the settings, the lock.
 tower-hub.workspace = true
@@ -28,7 +28,7 @@ serde_json.workspace = true
 # The language of the system, for the "System" language.
 sys-locale = "0.3"
 tracing.workspace = true
-# stderr and a daily rolling file in the data folder's logs/ (docs/architecture.md, *Logging*).
+# stderr and a daily rolling file in the data folder's logs/.
 tracing-appender = "0.2"
 tracing-subscriber = { workspace = true, features = ["env-filter", "fmt", "ansi"] }
 

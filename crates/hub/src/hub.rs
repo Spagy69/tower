@@ -462,7 +462,7 @@ impl Hub {
                 self.observer.registry(&self.state, &nodes);
             }
             // Requests (ours and other clients'), the debug uplinks and the radio samples: read
-            // by the phases that show them (the MQTT ring and the radio page, GT3).
+            // by the phases that show them (the MQTT ring and the radio page, T42).
             Published::Cmd
             | Published::Set(..)
             | Published::Uplink(_)

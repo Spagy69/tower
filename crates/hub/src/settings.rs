@@ -1,5 +1,5 @@
 //! `settings.json` in the data folder ([`Paths::settings`](tower_host::paths::Paths::settings)):
-//! what the user chose, in one file next to `rules.json` and `dashboard.json` (GD3).
+//! what the user chose, in one file next to `rules.json` and `dashboard.json` (D31).
 //!
 //! snake_case keys, `_ms` for durations, `version` 1. The file is saved atomically (a temporary
 //! file, `sync_all`, a rename), readable by the user only (it holds the broker's and the remote
@@ -19,7 +19,7 @@ use tracing::warn;
 /// The settings file's version.
 pub const VERSION: u32 = 1;
 
-/// The REST API's port (GT7) when the file names none.
+/// The REST API's port (T46) when the file names none.
 pub const API_PORT: u16 = 8181;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -31,7 +31,7 @@ pub enum Theme {
     Dark,
 }
 
-/// The app's language (GD1: English and Czech first).
+/// The app's language (D29: English and Czech first).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Language {
@@ -139,7 +139,7 @@ impl Default for RemoteSettings {
     }
 }
 
-/// The local REST API (GT7).
+/// The local REST API (T46).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ApiSettings {
@@ -165,7 +165,7 @@ impl Default for ApiSettings {
     }
 }
 
-/// The built-in notifications (GT6).
+/// The built-in notifications (T45).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct NotificationSettings {
@@ -186,7 +186,7 @@ impl Default for NotificationSettings {
     }
 }
 
-/// The whole file (docs/architecture.md, *`settings.json`*).
+/// The whole file.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -200,7 +200,7 @@ pub struct Settings {
     pub prefix: String,
     pub api: ApiSettings,
     pub retention_days: u32,
-    /// Messages the MQTT page keeps (GT3).
+    /// Messages the MQTT page keeps (T42).
     pub mqtt_log_size: u32,
     pub notifications: NotificationSettings,
     pub check_for_updates: bool,

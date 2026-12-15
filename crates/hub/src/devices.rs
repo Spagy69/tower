@@ -1,11 +1,11 @@
-//! The boards on USB (docs/gui/design.md, *Devices*; GT4): the TOWER boards among the serial
+//! The boards on USB (docs/gui/design.md, *Devices*; T43): the TOWER boards among the serial
 //! ports, what a free one runs (`Describe`), a reset, flashing an image with progress (the UART
 //! bootloader, `tower-flasher`), and cable pairing, the CLI's `tower nodes add --port` with the
 //! gateway's side through the service's RPC.
 //!
 //! A port the app is working on is **claimed** for the time of the action, so the supervisor
 //! does not probe it meanwhile (a dongle being flashed would read as a mute device); the port
-//! the gateway holds is never touched (its engine cannot let it go yet, GT4). After a flash the
+//! the gateway holds is never touched (its engine cannot let it go yet, T43). After a flash the
 //! supervisor is **nudged**: a dongle it refused (other firmware, another schema) waits for the
 //! USB ports to change, and a re-flashed dongle does not change them.
 

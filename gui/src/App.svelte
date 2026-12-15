@@ -31,7 +31,7 @@
     { key: "manual", icon: "book" },
   ];
 
-  // The Nodes page is the first one built (GT2); the Dashboard becomes the start page in GT4.
+  // The Nodes page is the first one built (T41); the Dashboard becomes the start page in T43.
   let tab = $state<Tab>("nodes");
   let failed = $state<string | null>(null);
 
