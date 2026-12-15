@@ -10,6 +10,10 @@ import type {
   GatewayStats,
   GatewayStatus,
   LinkState,
+  Described,
+  Device,
+  FirmwareSet,
+  FlashProgress,
   MqttMessage,
   Node,
   PairingResult,
@@ -35,6 +39,12 @@ export const api = {
   mqttPublish: (topic: string, payload: string, qos: number, retain: boolean) =>
     invoke<void>("mqtt_publish", { topic, payload, qos, retain }),
   clearMqttLog: () => invoke<void>("clear_mqtt_log"),
+  listDevices: () => invoke<Device[]>("list_devices"),
+  describeDevice: (port: string) => invoke<Described>("describe_device", { port }),
+  resetDevice: (port: string) => invoke<void>("reset_device", { port }),
+  listFirmware: () => invoke<FirmwareSet>("list_firmware"),
+  flashFirmware: (port: string, image: string) => invoke<void>("flash_firmware", { port, image }),
+  pairByCable: (port: string, name: string) => invoke<string>("pair_by_cable", { port, name }),
 };
 
 export interface Events {
@@ -50,6 +60,7 @@ export interface Events {
   "settings-changed": Settings;
   /** New messages of the MQTT explorer's feed, in batches. */
   "mqtt-messages": MqttMessage[];
+  "flash-progress": FlashProgress;
 }
 
 export function on<K extends keyof Events>(event: K, handler: (payload: Events[K]) => void): Promise<UnlistenFn> {

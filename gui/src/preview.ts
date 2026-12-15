@@ -9,6 +9,9 @@
 //   &pairing=open|joined                                 a pairing window open, or a join to confirm
 //   &simulated=1                                         the simulated mode's banner
 //   &mqtt=empty|quiet                                    no MQTT messages, or no new ones
+//   &devices=0                                           no boards on USB
+//   &flash=fail                                          a flash that fails
+//   &board=orphan|lost_key|elsewhere                     the plugged node's pairing (here by default)
 //   &lang=en|cs  &theme=system|light|dark
 
 import { emit } from "@tauri-apps/api/event";
@@ -19,6 +22,9 @@ import App from "./App.svelte";
 import type {
   GatewayState,
   LanguagePref,
+  Described,
+  Device,
+  FirmwareImage,
   LinkState,
   MqttMessage,
   Node,
@@ -270,6 +276,76 @@ if (mqttMode !== "empty") {
   }
 }
 
+/** The boards on USB: the dongle the gateway holds, a paired button node, a board without TOWER firmware. */
+const NODE_PORT = "/dev/cu.usbserial-14140";
+const BLANK_PORT = "/dev/cu.usbserial-14130";
+const devices: Device[] =
+  params.get("devices") === "0"
+    ? []
+    : [
+        { port: PORT, board: "radio_dongle", usb_serial: "bc-usb-dongle-1.0-0001", gateway: g.state === "running" },
+        { port: NODE_PORT, board: "core_module", usb_serial: "hio-core-module-0002", gateway: false },
+        { port: BLANK_PORT, board: "core_module", usb_serial: "hio-core-module-0003", gateway: false },
+      ];
+const described: Record<string, Described> = {
+  [PORT]: { state: "tower", role: "gateway", firmware: "radio_gateway", version: pkg.version, addr: "0x00a1b2c3", provisioned: true, paired_to: null },
+  [NODE_PORT]: {
+    state: "tower",
+    role: "node",
+    firmware: "radio_button",
+    version: pkg.version,
+    // The kitchen node, paired here; `&board=` breaks one of the two records.
+    addr: params.get("board") === "orphan" ? "0x5a64fba2" : "0x0000ab10",
+    provisioned: params.get("board") !== "lost_key",
+    paired_to:
+      params.get("board") === "lost_key" ? null : params.get("board") === "elsewhere" ? "0x00c0ffee" : "0x00a1b2c3",
+  },
+  [BLANK_PORT]: { state: "silent" },
+};
+const IMAGES: FirmwareImage[] = [
+  ["radio_button", 166_776],
+  ["radio_climate", 168_460],
+  ["radio_control", 193_232],
+  ["radio_gateway", 145_984],
+  ["radio_motion", 171_200],
+  ["radio_thermostat", 191_440],
+  ["blinky", 76_104],
+].map(([name, size]) => ({
+  name: String(name),
+  size: Number(size),
+  modified_ms: Date.now() - 3_600_000,
+  board: name === "radio_gateway" ? "radio_dongle" : "core_module",
+}));
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** A flash in about two seconds, with the steps the flasher reports. */
+async function flash(port: string, image: string): Promise<null> {
+  const size = IMAGES.find((i) => i.name === image)?.size ?? 100_000;
+  const step = (s: object) => emit("flash-progress", { port, ...s });
+  await step({ phase: "connecting", attempt: 1, of: 5 });
+  await sleep(200);
+  await step({ phase: "identified", chip: 0x447 });
+  for (let i = 1; i <= 4; i++) {
+    await sleep(80);
+    await step({ phase: "erase", done: i * 10, total: 40 });
+  }
+  if (params.get("flash") === "fail") throw { code: "no_bootloader", message: "the bootloader did not answer" };
+  for (let i = 1; i <= 8; i++) {
+    await sleep(100);
+    await step({ phase: "write", done: Math.round((size * i) / 8), total: size });
+  }
+  for (let i = 1; i <= 4; i++) {
+    await sleep(80);
+    await step({ phase: "verify", done: Math.round((size * i) / 4), total: size });
+  }
+  await step({ phase: "starting" });
+  described[port] = image === "radio_gateway"
+    ? { state: "tower", role: "gateway", firmware: image, version: pkg.version, addr: "0x00a1b2c3", provisioned: true, paired_to: null }
+    : { state: "tower", role: image === "blinky" ? "other" : "node", firmware: image, version: pkg.version, addr: "0x0000ee01", provisioned: false, paired_to: null };
+  return null;
+}
+
 mockIPC(
   async (cmd, args) => {
     const a = (args ?? {}) as Record<string, unknown>;
@@ -316,6 +392,27 @@ mockIPC(
       case "clear_mqtt_log":
         mqtt = [];
         return null;
+      case "list_devices":
+        return devices;
+      case "describe_device":
+        await sleep(300);
+        return described[String(a.port)] ?? { state: "silent" };
+      case "reset_device":
+        return null;
+      case "list_firmware":
+        return { dir: "/preview/firmware", images: IMAGES };
+      case "flash_firmware":
+        return flash(String(a.port), String(a.image));
+      case "pair_by_cable": {
+        const port = String(a.port);
+        const d = described[port];
+        if (d?.state !== "tower" || d.role !== "node") throw { code: "no_answer", message: "no answer" };
+        await sleep(400);
+        described[port] = { ...d, provisioned: true, paired_to: "0x00a1b2c3" };
+        nodes = [...nodes, node(Number(d.addr), d.firmware.replace("radio_", ""), String(a.name) || "node:0", true, 0)];
+        void emit("nodes", nodes);
+        return d.addr;
+      }
       case "save_settings":
         Object.assign(settings, a.settings);
         return { settings, applied: "now" };

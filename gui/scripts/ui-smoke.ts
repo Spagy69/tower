@@ -115,6 +115,85 @@ const CASES: Case[] = [
     },
   },
   {
+    query: "devices=",
+    ready: "kitchen",
+    steps: async (page) => {
+      await page.locator('[data-tab="devices"]').click();
+      await page.getByText("In use by the gateway").waitFor();
+      await page.getByText("Paired to this gateway as kitchen").waitFor();
+      if (await page.locator('[data-pairing="broken"]').count()) throw new Error("a good pairing is flagged");
+      const blank = page.locator('section[data-port="/dev/cu.usbserial-14130"]');
+      await blank.getByText("No TOWER firmware").waitFor();
+      await blank.locator('[data-action="flash"]').click();
+      await blank.getByText("radio_climate", { exact: true }).click();
+      if (await blank.getByText("radio_gateway", { exact: true }).count())
+        throw new Error("the gateway is offered for a Core Module");
+      await blank.locator('[data-action="next"]').click();
+      await blank.getByText("Flash radio_climate?").waitFor();
+      await blank.locator('[data-action="flash-now"]').click();
+      await blank.getByText(/Flashed radio_climate \(\d+ KB\)/).waitFor({ timeout: 8_000 });
+      await blank.locator('[data-action="done"]').click();
+      await blank.getByRole("textbox", { name: "Name (optional)" }).fill("attic");
+      await blank.locator('[data-action="pair-now"]').click();
+      await blank.getByText("Paired node 0xee01").waitFor();
+    },
+  },
+  {
+    query: "board=orphan",
+    ready: "kitchen",
+    steps: async (page) => {
+      await page.locator('[data-tab="devices"]').click();
+      await page.locator('[data-pairing="broken"]', { hasText: "the gateway no longer knows it" }).waitFor();
+    },
+  },
+  {
+    query: "board=lost_key",
+    ready: "kitchen",
+    steps: async (page) => {
+      await page.locator('[data-tab="devices"]').click();
+      await page.locator('[data-pairing="broken"]', { hasText: "knows it as kitchen" }).waitFor();
+    },
+  },
+  {
+    query: "board=elsewhere&gateway=off",
+    ready: "Devices",
+    steps: async (page) => {
+      await page.locator('[data-tab="devices"]').click();
+      await page.getByText("Holds the key of gateway 0xc0ffee").waitFor();
+    },
+  },
+  {
+    query: "devices=0",
+    ready: "kitchen",
+    steps: async (page) => {
+      await page.locator('[data-tab="devices"]').click();
+      await page.getByText("No TOWER boards on USB").waitFor();
+    },
+  },
+  {
+    query: "flash=fail",
+    ready: "kitchen",
+    steps: async (page) => {
+      await page.locator('[data-tab="devices"]').click();
+      const node = page.locator('section[data-port="/dev/cu.usbserial-14140"]');
+      await node.locator('[data-action="flash"]').click();
+      await node.locator('[data-action="next"]').click();
+      await node.getByText("Flash radio_button?").waitFor();
+      await node.locator('[data-action="flash-now"]').click();
+      await node.getByText("The board's bootloader did not answer").waitFor({ timeout: 8_000 });
+    },
+  },
+  {
+    query: "lang=cs&devices=",
+    ready: "Spárovat uzel",
+    steps: async (page) => {
+      await page.locator('[data-tab="devices"]').click();
+      await page.getByText("Desky na USB").waitFor();
+      await page.getByText("Používá ji brána").waitFor();
+      await page.getByText("Bez firmwaru TOWER").waitFor();
+    },
+  },
+  {
     query: "mqtt=empty",
     ready: "kitchen",
     steps: async (page) => {

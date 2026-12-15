@@ -14,6 +14,7 @@
   import { live } from "./lib/live.svelte";
   import { theme } from "./lib/theme.svelte";
   import ComingSoon from "./views/ComingSoon.svelte";
+  import Devices from "./views/Devices.svelte";
   import Mqtt from "./views/Mqtt.svelte";
   import Nodes from "./views/Nodes.svelte";
 
@@ -140,6 +141,8 @@
       <Nodes />
     {:else if tab === "mqtt"}
       <Mqtt />
+    {:else if tab === "devices"}
+      <Devices />
     {:else}
       {#key tab}<ComingSoon title={t().nav[current.key]} icon={current.icon} />{/key}
     {/if}

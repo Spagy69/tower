@@ -6,6 +6,8 @@
 /gui/node_modules
 /gui/dist
 /gui/src-tauri/gen
+# The matched firmware set of a development build (`just gui-firmware`; GT4).
+/gui/src-tauri/firmware
 
 # Release archives / staged binaries of the one release line (e.g.
 # `tower-cli-v1.3.0-aarch64-apple-darwin{,.tar.gz}`, `tower-firmware-v1.3.0.zip`).

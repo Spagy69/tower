@@ -19,6 +19,45 @@ Task status: `open`, `in progress`, `waiting (GDn)` (blocked on a decision), `do
 
 ## In progress
 
+### GT4. Phase 3: firmware
+
+Status: in progress (2026-12-14), the Devices page first (flash and pair by cable from the app,
+asked for after a board without TOWER firmware could not be paired); like the MQTT page it rests
+on the device protocol and the flasher, not on the menu, so the official plan is unlikely to
+change it. The images of a development build come from the checkout (`just gui-firmware`).
+
+- [ ] `tower-flasher` in the app (UART and DFU), `target.rs` moved to `tower-host`
+  - [x] The hub's `devices` module: the TOWER boards on USB (the gateway's port marked), `Describe`
+        of a free port, reset, flash with progress (UART), cable pairing through the service's RPC
+        (describe, `node_add`, `Provision`, the rollback); ports claimed so the supervisor keeps off
+        them, and a nudge that retries a refused dongle after a flash; tests
+  - [ ] DFU (the Core Module r1) and the DFU device list; `target.rs` into `tower-host`
+- [ ] The Devices page: the USB list with `Describe` when free, `FlashWizard` (the bundled
+      matched set or a file, confirm, progress, done or error with hints), Reset, Pair by cable
+  - [x] Commands `list_devices`, `describe_device`, `reset_device`, `list_firmware`,
+        `flash_firmware` (the `flash-progress` event), `pair_by_cable`
+  - [x] The page: cards per board, the wizard (the set filtered to the board, "Show all"),
+        progress, done ("Next: pair it") or the error with hints; pair by cable with a name;
+        `en` + `cs`
+  - [x] Unit tests, preview mocks, smoke cases
+  - [x] A node's pairing from both records, the board's (`Describe`) and the gateway's registry:
+        paired here, orphan (the gateway removed it), lost key (the board was wiped), elsewhere,
+        or only the board's side while no gateway is online; the two broken ones in amber
+  - [x] Tried with a board (2026-12-15, by the maintainer: `radio_gateway` flashed onto the
+        Radio Dongle from the page, two boards paired, the pairing line now tells the states
+        apart); Reset not reported yet
+  - [ ] Later: Browse for a `.bin` (needs a file dialog plugin)
+- [ ] The matched images bundled at build time (the `firmware` CI job's artifacts as Tauri
+      resources; a dev build downloads the release's `tower-firmware-v<version>.zip`)
+  - [x] Development builds: `just gui-firmware` builds the release's set into
+        `gui/src-tauri/firmware/` (not committed), which a debug build reads
+- [ ] The gateway pause while its dongle is flashed (the started engine cannot stop: its serial
+      thread has to let the port go); the `wrong_firmware` / `schema_mismatch` banner actions
+- [ ] The first-run card's "flash `radio_gateway`" step wired to the wizard
+
+**Done when.** A fresh Core Module becomes a `radio_climate` node from the app alone and is
+paired by cable; a dongle on another schema is reflashed from the banner. Deferred: the console.
+
 ### GT3. Phase 2: control and see
 
 Status: in progress (2026-12-14), the MQTT ring and page first: they rest on the MQTT API,
@@ -184,22 +223,6 @@ Status: open (after GT4)
 
 **Done when.** After a night of running, the dashboard shows every node's card with a chart and
 the History page exports a CSV of it. Deferred: property cards, pages, hidden props, °F.
-
-### GT4. Phase 3: firmware
-
-Status: open (after GT3)
-
-- [ ] `tower-flasher` in the app (UART and DFU), `target.rs` moved to `tower-host`
-- [ ] The Devices page: the USB list with `Describe` when free, `FlashWizard` (the bundled
-      matched set or a file, confirm, progress, done or error with hints), Reset, Pair by cable
-- [ ] The matched images bundled at build time (the `firmware` CI job's artifacts as Tauri
-      resources; a dev build downloads the release's `tower-firmware-v<version>.zip`)
-- [ ] The gateway pause while its dongle is flashed; the `wrong_firmware` / `schema_mismatch`
-      banner actions
-- [ ] The first-run card's "flash `radio_gateway`" step wired to the wizard
-
-**Done when.** A fresh Core Module becomes a `radio_climate` node from the app alone and is
-paired by cable; a dongle on another schema is reflashed from the banner. Deferred: the console.
 
 ## Decided
 

@@ -2,12 +2,14 @@
 //! action on the network is an RPC on `gateway/cmd` through the service, so the MQTT explorer
 //! shows what the app did. RPCs block, so they run on Tauri's blocking pool.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
 use serde::Serialize;
 use serde_json::{Value, json};
-use tauri::State;
+use tauri::{AppHandle, Emitter, Manager, State};
+use tower_hub::devices::{self, Described, Device, DeviceError, FlashStep, Image};
 use tower_hub::state::{BrokerState, GatewayState, LinkState, NodeState};
 use tower_hub::{Applied, MqttMessage, PublishError, RpcError, Service, Settings, payload};
 
@@ -63,6 +65,15 @@ impl From<PublishError> for CmdError {
         };
         Self {
             code: Some(code),
+            message: e.to_string(),
+        }
+    }
+}
+
+impl From<DeviceError> for CmdError {
+    fn from(e: DeviceError) -> Self {
+        Self {
+            code: Some(e.code()),
             message: e.to_string(),
         }
     }
@@ -244,4 +255,105 @@ pub async fn mqtt_publish(
 pub fn clear_mqtt_log(state: State<'_, AppState>) -> CmdResult<()> {
     state.service()?.clear_mqtt_log();
     Ok(())
+}
+
+/// The TOWER boards on USB, the gateway's port marked.
+#[tauri::command]
+pub async fn list_devices(state: State<'_, AppState>) -> CmdResult<Vec<Device>> {
+    let service = state.service()?;
+    Ok(tauri::async_runtime::spawn_blocking(move || service.devices()).await??)
+}
+
+/// What a free port runs (its answer to `Describe`, up to 2 s).
+#[tauri::command(rename_all = "snake_case")]
+pub async fn describe_device(state: State<'_, AppState>, port: String) -> CmdResult<Described> {
+    let service = state.service()?;
+    Ok(tauri::async_runtime::spawn_blocking(move || service.describe_device(&port)).await??)
+}
+
+/// Reset a board into its application.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn reset_device(state: State<'_, AppState>, port: String) -> CmdResult<()> {
+    let service = state.service()?;
+    Ok(tauri::async_runtime::spawn_blocking(move || service.reset_device(&port)).await??)
+}
+
+/// Where the matched firmware set is: `TOWER_FIRMWARE_DIR` when set; in a debug build
+/// `gui/src-tauri/firmware`, which `just gui-firmware` fills from the checkout; in a release
+/// build the bundled resources' `firmware` folder (GT4).
+fn firmware_dir(app: &AppHandle) -> PathBuf {
+    if let Some(dir) = std::env::var_os("TOWER_FIRMWARE_DIR").filter(|d| !d.is_empty()) {
+        return dir.into();
+    }
+    if cfg!(debug_assertions) {
+        return PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("firmware");
+    }
+    app.path()
+        .resource_dir()
+        .map(|d| d.join("firmware"))
+        .unwrap_or_default()
+}
+
+#[derive(Serialize)]
+pub struct FirmwareSet {
+    /// The folder, for the hint when it is empty.
+    dir: String,
+    images: Vec<Image>,
+}
+
+/// The matched firmware set the wizard offers.
+#[tauri::command]
+pub fn list_firmware(app: AppHandle) -> FirmwareSet {
+    let dir = firmware_dir(&app);
+    FirmwareSet {
+        images: devices::images(&dir),
+        dir: dir.display().to_string(),
+    }
+}
+
+/// One step of a flash, as the `flash-progress` event carries it.
+#[derive(Clone, Serialize)]
+struct FlashProgress {
+    port: String,
+    #[serde(flatten)]
+    step: FlashStep,
+}
+
+/// Flash image `image` of the matched set onto the board on `port`; the steps come as
+/// `flash-progress` events. Answers when the board runs the new firmware.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn flash_firmware(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    port: String,
+    image: String,
+) -> CmdResult<()> {
+    let service = state.service()?;
+    let data = devices::load_image(&firmware_dir(&app), &image)?;
+    let flashed = tauri::async_runtime::spawn_blocking(move || {
+        tracing::info!("flashing {image} onto {port}");
+        let result = service.flash_device(&port, &data, &mut |step| {
+            let _ = app.emit(
+                "flash-progress",
+                FlashProgress {
+                    port: port.clone(),
+                    step,
+                },
+            );
+        });
+        match &result {
+            Ok(()) => tracing::info!("flashed {image} onto {port}"),
+            Err(e) => tracing::warn!("flashing {image} onto {port} failed: {e}"),
+        }
+        result
+    })
+    .await?;
+    Ok(flashed?)
+}
+
+/// Pair the node on `port` to the gateway by its cable; answers the node's address.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn pair_by_cable(state: State<'_, AppState>, port: String, name: String) -> CmdResult<String> {
+    let service = state.service()?;
+    Ok(tauri::async_runtime::spawn_blocking(move || service.pair_by_cable(&port, &name)).await??)
 }

@@ -152,6 +152,12 @@ gui-check: gui-install
 gui-dev:
     npx tauri dev
 
+# The images the Devices page flashes, for a development build: the release's set, built from
+# this checkout into gui/src-tauri/firmware/ (tools/gui_firmware.py); names select a few.
+# Build the matched firmware set a development build of the app offers.
+gui-firmware *names:
+    python3 tools/gui_firmware.py {{names}}
+
 # e.g. `just gui-build --bundles app`. The release workflow builds the published installers.
 # Build the app's release bundle for this machine.
 [working-directory: "gui"]

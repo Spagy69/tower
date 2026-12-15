@@ -54,6 +54,12 @@ pub fn run() {
             commands::get_mqtt_log,
             commands::mqtt_publish,
             commands::clear_mqtt_log,
+            commands::list_devices,
+            commands::describe_device,
+            commands::reset_device,
+            commands::list_firmware,
+            commands::flash_firmware,
+            commands::pair_by_cable,
         ])
         .setup(move |app| {
             setup(app, simulated);

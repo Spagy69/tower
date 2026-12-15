@@ -196,3 +196,51 @@ export interface MqttMessage {
   /** Published by this app. */
   ours: boolean;
 }
+
+/** A TOWER board on USB (`tower_hub::devices::Device`). */
+export type BoardKind = "core_module" | "core_module_r1" | "radio_dongle";
+
+export interface Device {
+  port: string;
+  board: BoardKind;
+  usb_serial: string | null;
+  /** The local gateway holds this port. */
+  gateway: boolean;
+}
+
+/** What a free port runs, by its answer to `Describe`. */
+export type Described =
+  | {
+      state: "tower";
+      role: "node" | "gateway" | "other";
+      firmware: string;
+      version: string;
+      addr: string;
+      provisioned: boolean;
+      paired_to: string | null;
+    }
+  | { state: "mismatch"; what: string }
+  | { state: "silent" }
+  | { state: "refused"; code: number };
+
+/** One image of the matched firmware set. */
+export interface FirmwareImage {
+  name: string;
+  size: number;
+  modified_ms: number | null;
+  board: BoardKind;
+}
+
+export interface FirmwareSet {
+  dir: string;
+  images: FirmwareImage[];
+}
+
+/** A step of a flash (`flash-progress`). */
+export type FlashStep =
+  | { phase: "connecting"; attempt: number; of: number }
+  | { phase: "identified"; chip: number }
+  | { phase: "erase" | "write" | "verify"; done: number; total: number }
+  | { phase: "starting" };
+
+export type FlashProgress = FlashStep & { port: string };
