@@ -1,0 +1,254 @@
+//! The service: [`Service::start`] takes the data folder's lock, loads the settings and starts
+//! the hub thread (and with it the supervisor or the remote link); its methods are what the
+//! front end calls.
+
+use std::sync::mpsc::{self, Sender};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+use crate::Paths;
+use crate::hub::{Hub, HubMsg};
+use crate::lock::{Holder, InstanceLock};
+use crate::observer::Observer;
+use crate::settings::Settings;
+use crate::simulate::Pace;
+use crate::state::ServiceState;
+
+/// How a service is started.
+pub struct ServiceConfig {
+    pub paths: Paths,
+    /// Run a simulated gateway (`simulate::FakeDongle`) at this pace instead of looking for a
+    /// Radio Dongle (local mode); use a data folder of its own (`Paths::resolve`'s `simulated`).
+    pub simulated: Option<Pace>,
+    /// The program that runs it (named in the lock file to the next one), and its version.
+    pub program: String,
+    pub version: String,
+    pub observer: Arc<dyn Observer>,
+}
+
+/// Why [`Service::start`] failed.
+#[derive(Debug)]
+pub enum StartError {
+    /// Another TOWER program uses the data folder.
+    AlreadyRunning(Holder),
+    /// The lock or a thread could not be set up.
+    Io(std::io::Error),
+}
+
+impl std::fmt::Display for StartError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::AlreadyRunning(holder) => write!(f, "{holder} already uses this data folder"),
+            Self::Io(e) => write!(f, "{e}"),
+        }
+    }
+}
+
+impl std::error::Error for StartError {}
+
+/// Why an RPC ([`Service::rpc`]) got no answer.
+#[derive(Clone, Debug, PartialEq)]
+pub enum RpcError {
+    /// The link to the broker is down: nothing was sent.
+    LinkDown,
+    /// The link dropped before the answer came.
+    LinkLost,
+    /// No answer within the timeout.
+    Timeout,
+    /// The gateway answered with an error (its text, docs/cli/mqtt-api.md's error table).
+    Failed(String),
+    /// The service stopped.
+    Stopped,
+}
+
+impl std::fmt::Display for RpcError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::LinkDown => f.write_str("not connected to the broker"),
+            Self::LinkLost => f.write_str("the broker link dropped before the answer"),
+            Self::Timeout => f.write_str("no answer from the gateway"),
+            Self::Failed(error) => f.write_str(error),
+            Self::Stopped => f.write_str("the service stopped"),
+        }
+    }
+}
+
+impl std::error::Error for RpcError {}
+
+/// Why [`Service::publish`] sent nothing.
+#[derive(Clone, Debug, PartialEq)]
+pub enum PublishError {
+    /// The link to the broker is down.
+    LinkDown,
+    /// A request topic (`gateway/cmd`, `nodes/+/set/+`, `nodes/+/shell/req`) published retained:
+    /// the bridge refuses it (docs/cli/mqtt-api.md).
+    RetainForbidden,
+    /// The topic, the payload or the QoS cannot be published (why, for people).
+    Invalid(String),
+    /// The service stopped.
+    Stopped,
+}
+
+impl std::fmt::Display for PublishError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::LinkDown => f.write_str("not connected to the broker"),
+            Self::RetainForbidden => f.write_str("the gateway refuses a retained request"),
+            Self::Invalid(why) => f.write_str(why),
+            Self::Stopped => f.write_str("the service stopped"),
+        }
+    }
+}
+
+impl std::error::Error for PublishError {}
+
+/// When saved settings take effect.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Applied {
+    Now,
+    /// They change what the gateway runs with: at the next start of the service.
+    AtNextStart,
+}
+
+/// The running service. Dropping it stops it without waiting; [`shutdown`](Self::shutdown)
+/// waits.
+pub struct Service {
+    state: Arc<ServiceState>,
+    tx: Sender<HubMsg>,
+    hub: Mutex<Option<JoinHandle<()>>>,
+    /// Held until the service is dropped.
+    _lock: InstanceLock,
+}
+
+impl Service {
+    /// Take the lock, load the settings (writing them on the first run, and after a file that
+    /// needed repair), start the hub thread. The gateway, the broker and the link come up in the
+    /// background: the observer hears about each.
+    pub fn start(config: ServiceConfig) -> Result<Self, StartError> {
+        let lock =
+            match InstanceLock::acquire(&config.paths.lock(), &config.program).map_err(StartError::Io)? {
+                Ok(lock) => lock,
+                Err(holder) => return Err(StartError::AlreadyRunning(holder)),
+            };
+        let path = config.paths.settings();
+        let loaded = Settings::load(&path);
+        if let Some(problem) = &loaded.problem {
+            tracing::warn!("{}: {problem}", path.display());
+        }
+        if (loaded.first_run || loaded.problem.is_some())
+            && let Err(e) = loaded.settings.save(&path)
+        {
+            tracing::warn!("saving {}: {e}", path.display());
+        }
+        let state = Arc::new(ServiceState::new(
+            config.paths,
+            config.simulated.is_some(),
+            config.program,
+            config.version,
+            loaded.settings,
+            loaded.first_run,
+        ));
+        let (tx, rx) = mpsc::channel();
+        let hub = Hub::spawn(state.clone(), config.observer, tx.clone(), rx, config.simulated)
+            .map_err(StartError::Io)?;
+        Ok(Self {
+            state,
+            tx,
+            hub: Mutex::new(Some(hub)),
+            _lock: lock,
+        })
+    }
+
+    /// What the service knows.
+    pub fn state(&self) -> &Arc<ServiceState> {
+        &self.state
+    }
+
+    /// One RPC on `gateway/cmd` (docs/cli/mqtt-api.md, section 4): `Ok` is the answer's `data`.
+    /// Blocks until the answer, the timeout or the link's end; call it off the UI thread.
+    pub fn rpc(
+        &self,
+        op: &str,
+        params: serde_json::Value,
+        timeout: Duration,
+    ) -> Result<serde_json::Value, RpcError> {
+        let (reply, answer) = mpsc::channel();
+        let msg = HubMsg::Rpc {
+            op: op.to_string(),
+            params,
+            timeout,
+            reply,
+        };
+        if self.tx.send(msg).is_err() {
+            return Err(RpcError::Stopped);
+        }
+        answer.recv().unwrap_or(Err(RpcError::Stopped))
+    }
+
+    /// Publish one message (the MQTT explorer's form); it enters the explorer's feed as ours.
+    /// Returns once the message is queued on the link, not when the broker has it.
+    pub fn publish(&self, topic: &str, payload: Vec<u8>, qos: u8, retain: bool) -> Result<(), PublishError> {
+        let (reply, answer) = mpsc::channel();
+        let msg = HubMsg::Publish {
+            topic: topic.to_string(),
+            payload,
+            qos,
+            retain,
+            reply,
+        };
+        if self.tx.send(msg).is_err() {
+            return Err(PublishError::Stopped);
+        }
+        answer.recv().unwrap_or(Err(PublishError::Stopped))
+    }
+
+    /// Empty the MQTT explorer's feed (its sequence numbers keep counting).
+    pub fn clear_mqtt_log(&self) {
+        let _ = self.tx.send(HubMsg::ClearMqttLog);
+    }
+
+    /// Check and save new settings, and take them on (the observer hears `settings_changed`).
+    /// `Err` is what is wrong with them; nothing was saved then.
+    pub fn save_settings(&self, settings: Settings) -> Result<Applied, String> {
+        let (reply, answer) = mpsc::channel();
+        let msg = HubMsg::Settings {
+            settings: Box::new(settings),
+            reply,
+        };
+        if self.tx.send(msg).is_err() {
+            return Err("the service stopped".into());
+        }
+        answer
+            .recv()
+            .unwrap_or_else(|_| Err("the service stopped".into()))
+    }
+
+    /// Stop the service and wait up to `timeout` for the hub thread; `false` if it did not end
+    /// in time. Takes `&self`, so a front end that shares the service (the app's commands) can
+    /// stop it; later calls answer [`RpcError::Stopped`]. A local gateway's threads stay until
+    /// the process ends (the module docs of `supervisor`); the lock is released when the
+    /// service is dropped.
+    pub fn shutdown(&self, timeout: Duration) -> bool {
+        let _ = self.tx.send(HubMsg::Shutdown);
+        let Some(hub) = self.hub.lock().unwrap_or_else(|e| e.into_inner()).take() else {
+            return true;
+        };
+        let deadline = Instant::now() + timeout;
+        while !hub.is_finished() {
+            if Instant::now() >= deadline {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let _ = hub.join();
+        true
+    }
+}
+
+impl Drop for Service {
+    fn drop(&mut self) {
+        let _ = self.tx.send(HubMsg::Shutdown);
+    }
+}

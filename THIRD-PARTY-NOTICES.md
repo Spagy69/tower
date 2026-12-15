@@ -21,9 +21,10 @@ https://packages.ubuntu.com/jammy/ and https://launchpad.net/ubuntu/jammy.
 
 </details>
 
-## JavaScript packages (3)
+## JavaScript packages (4)
 
 - @tauri-apps/api 2.13.0: Apache-2.0 OR MIT, used under MIT, https://github.com/tauri-apps/tauri
+- clsx 2.1.1: MIT, lukeed/clsx
 - svelte 5.60.2: MIT, https://github.com/sveltejs/svelte
 - vite 8.4.2: MIT, https://github.com/vitejs/vite
 
@@ -52,6 +53,23 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+```
+
+</details>
+
+<details>
+<summary>MIT: clsx 2.1.1</summary>
+
+```text
+MIT License
+
+Copyright (c) Luke Edwards <luke.edwards05@gmail.com> (lukeed.com)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
 </details>
@@ -2399,7 +2417,7 @@ Repository: https://github.com/sveltejs/zimmerframe
 
 </details>
 
-## Rust crates (550)
+## Rust crates (578)
 
 - adler2 2.0.1: 0BSD OR MIT OR Apache-2.0, used under MIT, https://github.com/oyvindln/adler2
 - ahash 0.8.15: MIT OR Apache-2.0, used under MIT, https://github.com/tkaitchuck/ahash
@@ -2415,7 +2433,15 @@ Repository: https://github.com/sveltejs/zimmerframe
 - anyhow 1.0.105: MIT OR Apache-2.0, used under MIT, https://github.com/dtolnay/anyhow
 - approx 0.5.1: Apache-2.0, https://github.com/brendanzab/approx
 - arraydeque 0.5.1: MIT/Apache-2.0, used under MIT, https://github.com/andylokandy/arraydeque
+- async-broadcast 0.7.2: MIT OR Apache-2.0, used under MIT, https://github.com/smol-rs/async-broadcast
 - async-channel 2.5.0: Apache-2.0 OR MIT, used under MIT, https://github.com/smol-rs/async-channel
+- async-executor 1.14.1: Apache-2.0 OR MIT, used under MIT, https://github.com/smol-rs/async-executor
+- async-io 2.6.0: Apache-2.0 OR MIT, used under MIT, https://github.com/smol-rs/async-io
+- async-lock 3.5.0: Apache-2.0 OR MIT, used under MIT, https://github.com/smol-rs/async-lock
+- async-process 2.5.0: Apache-2.0 OR MIT, used under MIT, https://github.com/smol-rs/async-process
+- async-recursion 1.2.0: MIT OR Apache-2.0, used under MIT, https://github.com/dcchut/async-recursion
+- async-signal 0.2.14: Apache-2.0 OR MIT, used under MIT, https://github.com/smol-rs/async-signal
+- async-task 4.7.1: Apache-2.0 OR MIT, used under MIT, https://github.com/smol-rs/async-task
 - async-trait 0.1.92: MIT OR Apache-2.0, used under MIT, https://github.com/dtolnay/async-trait
 - atk 0.19.0: MIT, https://github.com/gtk-rs/gtk3-rs
 - atk-sys 0.19.0: MIT, https://github.com/gtk-rs/gtk3-rs
@@ -2434,6 +2460,7 @@ Repository: https://github.com/sveltejs/zimmerframe
 - block-buffer 0.10.4: MIT OR Apache-2.0, used under MIT, https://github.com/RustCrypto/utils
 - block-buffer 0.12.1: MIT OR Apache-2.0, used under MIT, https://github.com/RustCrypto/utils
 - block2 0.6.2: MIT, https://github.com/madsmtm/objc2
+- blocking 1.7.0: Apache-2.0 OR MIT, used under MIT, https://github.com/smol-rs/blocking
 - brotli 9.1.5: BSD-3-Clause AND MIT, https://github.com/dropbox/rust-brotli
 - brotli-decompressor 6.4.2: BSD-3-Clause/MIT, used under MIT, https://github.com/dropbox/rust-brotli-decompressor
 - bs58 0.5.1: MIT/Apache-2.0, used under MIT, https://github.com/Nullus157/bs58-rs
@@ -2521,7 +2548,10 @@ Repository: https://github.com/sveltejs/zimmerframe
 - embedded-io 0.6.1: MIT OR Apache-2.0, used under MIT, https://github.com/rust-embedded/embedded-hal
 - encode_unicode 1.0.0: Apache-2.0 OR MIT, used under MIT, https://github.com/tormol/encode_unicode
 - encoding_rs 0.8.44: (Apache-2.0 OR MIT) AND BSD-3-Clause, used under MIT AND BSD-3-Clause, https://github.com/hsivonen/encoding_rs
+- endi 1.1.1: MIT, https://github.com/zeenix/endi
 - endian-type 0.2.0: MIT, https://github.com/Lolirofle/endian-type.git
+- enumflags2 0.7.12: MIT OR Apache-2.0, used under MIT, https://github.com/meithecatte/enumflags2
+- enumflags2_derive 0.7.12: MIT OR Apache-2.0, used under MIT, https://github.com/meithecatte/enumflags2
 - equivalent 1.0.3: Apache-2.0 OR MIT, used under MIT, https://github.com/indexmap-rs/equivalent
 - erased-serde 0.4.11: MIT OR Apache-2.0, used under MIT, https://github.com/dtolnay/erased-serde
 - errno 0.3.15: MIT OR Apache-2.0, used under MIT, https://github.com/lambda-fairy/rust-errno
@@ -2551,6 +2581,7 @@ Repository: https://github.com/sveltejs/zimmerframe
 - futures-core 0.3.34: MIT OR Apache-2.0, used under MIT, https://github.com/rust-lang/futures-rs
 - futures-executor 0.3.34: MIT OR Apache-2.0, used under MIT, https://github.com/rust-lang/futures-rs
 - futures-io 0.3.34: MIT OR Apache-2.0, used under MIT, https://github.com/rust-lang/futures-rs
+- futures-lite 2.6.1: Apache-2.0 OR MIT, used under MIT, https://github.com/smol-rs/futures-lite
 - futures-macro 0.3.34: MIT OR Apache-2.0, used under MIT, https://github.com/rust-lang/futures-rs
 - futures-sink 0.3.34: MIT OR Apache-2.0, used under MIT, https://github.com/rust-lang/futures-rs
 - futures-task 0.3.34: MIT OR Apache-2.0, used under MIT, https://github.com/rust-lang/futures-rs
@@ -2706,6 +2737,7 @@ Repository: https://github.com/sveltejs/zimmerframe
 - option-ext 0.2.0: MPL-2.0, https://github.com/soc/option-ext.git
 - ordered-float 4.6.0: MIT, https://github.com/reem/rust-ordered-float
 - ordered-multimap 0.7.3: MIT, https://github.com/sgodwincs/ordered-multimap-rs
+- ordered-stream 0.2.0: MIT OR Apache-2.0, used under MIT, https://github.com/danieldg/ordered-stream
 - palette 0.7.7: MIT OR Apache-2.0, used under MIT, https://github.com/Ogeon/palette
 - palette_derive 0.7.7: MIT OR Apache-2.0, used under MIT, https://github.com/Ogeon/palette
 - palette_math 0.7.7: MIT OR Apache-2.0, used under MIT, https://github.com/Ogeon/palette
@@ -2730,8 +2762,10 @@ Repository: https://github.com/sveltejs/zimmerframe
 - phf_shared 0.11.3: MIT, https://github.com/rust-phf/rust-phf
 - phf_shared 0.14.0: MIT, https://github.com/rust-phf/rust-phf
 - pin-project-lite 0.2.19: Apache-2.0 OR MIT, used under MIT, https://github.com/taiki-e/pin-project-lite
+- piper 0.2.5: MIT OR Apache-2.0, used under MIT, https://github.com/smol-rs/piper
 - plist 1.10.5: MIT, https://github.com/ebarnard/rust-plist/
 - png 0.18.1: MIT OR Apache-2.0, used under MIT, https://github.com/image-rs/image-png
+- polling 3.11.0: Apache-2.0 OR MIT, used under MIT, https://github.com/smol-rs/polling
 - portable-atomic 1.15.0: Apache-2.0 OR MIT, used under MIT, https://github.com/taiki-e/portable-atomic
 - postcard 1.1.3: MIT OR Apache-2.0, used under MIT, https://github.com/jamesmunns/postcard
 - postcard-derive 0.2.2: MIT OR Apache-2.0, used under MIT, https://github.com/jamesmunns/postcard
@@ -2830,15 +2864,18 @@ Repository: https://github.com/sveltejs/zimmerframe
 - strum_macros 0.28.0: MIT, https://github.com/Peternator7/strum
 - subtle 2.6.1: BSD-3-Clause, https://github.com/dalek-cryptography/subtle
 - swift-rs 1.0.9: MIT OR Apache-2.0, used under MIT, https://github.com/Brendonovich/swift-rs
+- symlink 0.1.0: MIT/Apache-2.0, used under MIT, https://gitlab.com/chris-morgan/symlink
 - syn 1.0.109: MIT OR Apache-2.0, used under MIT, https://github.com/dtolnay/syn
 - syn 2.0.119: MIT OR Apache-2.0, used under MIT, https://github.com/dtolnay/syn
 - syn 3.0.10: MIT OR Apache-2.0, used under MIT, https://github.com/dtolnay/syn
 - sync_wrapper 1.0.2: Apache-2.0, https://github.com/Actyx/sync_wrapper
 - synstructure 0.14.0: MIT, https://github.com/mystor/synstructure
+- sys-locale 0.3.2: MIT OR Apache-2.0, used under MIT, https://github.com/1Password/sys-locale
 - tao 0.38.0: Apache-2.0, https://github.com/tauri-apps/tao
 - tauri 2.13.0: Apache-2.0 OR MIT, used under MIT, https://github.com/tauri-apps/tauri
 - tauri-codegen 2.8.0: Apache-2.0 OR MIT, used under MIT, https://github.com/tauri-apps/tauri
 - tauri-macros 2.8.0: Apache-2.0 OR MIT, used under MIT, https://github.com/tauri-apps/tauri
+- tauri-plugin-single-instance 2.5.5: Apache-2.0 OR MIT, used under MIT, https://github.com/tauri-apps/plugins-workspace
 - tauri-runtime 2.13.0: Apache-2.0 OR MIT, used under MIT, https://github.com/tauri-apps/tauri
 - tauri-runtime-wry 2.13.0: Apache-2.0 OR MIT, used under MIT, https://github.com/tauri-apps/tauri
 - tauri-utils 2.11.0: Apache-2.0 OR MIT, used under MIT, https://github.com/tauri-apps/tauri
@@ -2877,6 +2914,7 @@ Repository: https://github.com/sveltejs/zimmerframe
 - tower-layer 0.3.3: MIT, https://github.com/tower-rs/tower
 - tower-service 0.3.3: MIT, https://github.com/tower-rs/tower
 - tracing 0.1.44: MIT, https://github.com/tokio-rs/tracing
+- tracing-appender 0.2.5: MIT, https://github.com/tokio-rs/tracing
 - tracing-attributes 0.1.31: MIT, https://github.com/tokio-rs/tracing
 - tracing-core 0.1.36: MIT, https://github.com/tokio-rs/tracing
 - tracing-log 0.2.0: MIT, https://github.com/tokio-rs/tracing
@@ -2886,6 +2924,7 @@ Repository: https://github.com/sveltejs/zimmerframe
 - typeid 1.0.3: MIT OR Apache-2.0, used under MIT, https://github.com/dtolnay/typeid
 - typenum 1.20.1: MIT OR Apache-2.0, used under MIT, https://github.com/paholg/typenum
 - ucd-trie 0.1.8: MIT OR Apache-2.0, used under MIT, https://github.com/BurntSushi/ucd-generate
+- uds_windows 1.2.1: MIT, https://github.com/haraldh/rust_uds_windows
 - unescaper 0.1.10: MIT OR GPL-3.0-only, used under MIT, https://github.com/hack-ink/unescaper
 - unicode-ident 1.0.27: (MIT OR Apache-2.0) AND Unicode-3.0, used under MIT AND Unicode-3.0, https://github.com/dtolnay/unicode-ident
 - unicode-segmentation 1.13.3: MIT OR Apache-2.0, used under MIT, https://github.com/unicode-rs/unicode-segmentation
@@ -2943,6 +2982,10 @@ Repository: https://github.com/sveltejs/zimmerframe
 - yaml-rust2 0.8.1: MIT OR Apache-2.0, used under MIT, https://github.com/Ethiraric/yaml-rust2
 - yoke 0.8.4: Unicode-3.0, https://github.com/unicode-org/icu4x
 - yoke-derive 0.8.4: Unicode-3.0, https://github.com/unicode-org/icu4x
+- zbus 5.19.0: MIT, https://github.com/z-galaxy/zbus/
+- zbus_macros 5.19.0: MIT, https://github.com/z-galaxy/zbus/
+- zbus_names 4.3.5: MIT, https://github.com/z-galaxy/zbus/
+- zcheapstr 1.4.0: MIT, https://github.com/z-galaxy/zcheapstr/
 - zerocopy 0.8.66: BSD-2-Clause OR Apache-2.0 OR MIT, used under MIT, https://github.com/google/zerocopy
 - zerofrom 0.1.8: Unicode-3.0, https://github.com/unicode-org/icu4x
 - zerofrom-derive 0.1.8: Unicode-3.0, https://github.com/unicode-org/icu4x
@@ -2951,9 +2994,12 @@ Repository: https://github.com/sveltejs/zimmerframe
 - zerovec-derive 0.11.7: Unicode-3.0, https://github.com/unicode-org/icu4x
 - zlib-rs 0.6.9: Zlib, https://github.com/trifectatechfoundation/zlib-rs
 - zmij 1.0.23: MIT, https://github.com/dtolnay/zmij
+- zvariant 5.15.1: MIT, https://github.com/z-galaxy/zbus/
+- zvariant_derive 5.15.1: MIT, https://github.com/z-galaxy/zbus/
+- zvariant_utils 4.2.0: MIT, https://github.com/z-galaxy/zbus/
 
 <details>
-<summary>MIT: adler2 2.0.1, allocator-api2 0.2.22, anyhow 1.0.105, async-channel 2.5.0, async-trait 0.1.92, atk 0.19.0, atk-sys 0.19.0, atomic-waker 1.1.2, cairo-rs 0.22.11, cairo-sys-rs 0.22.9, camino 1.2.6, cargo-platform 0.3.3, cargo_metadata 0.23.1, concurrent-queue 2.5.0, ctor 1.0.14, displaydoc 0.2.7, dtoa 1.0.11, dyn-clone 1.0.20, erased-serde 0.4.11, event-listener 5.4.2, event-listener-strategy 0.5.4, fastrand 2.5.0, finl_unicode 1.5.1, flume 0.11.1, gdk 0.19.0, gdk-pixbuf 0.22.11, gdk-pixbuf-sys 0.22.9, gdk-sys 0.19.0, gdkwayland-sys 0.19.0, gdkx11 0.19.0, gdkx11-sys 0.19.0, gio 0.22.11, gio-sys 0.22.11, glib 0.22.11, glib-macros 0.22.11, glib-sys 0.22.11, gobject-sys 0.22.9, gtk 0.19.0, gtk-sys 0.19.0, gtk3-macros 0.19.0, home 0.5.12, indoc 2.0.8, itoa 1.0.19, lazy_static 1.5.1, linux-raw-sys 0.12.1, minimal-lexical 0.2.1, nusb 0.2.9, once_cell 1.21.4, pango 0.22.9, pango-sys 0.22.11, parking 2.2.1, pathdiff 0.2.3, pest 2.9.7, pest_derive 2.9.7, pest_generator 2.9.7, pest_meta 2.9.7, pest_stack_guard 1.0.1, pin-project-lite 0.2.19, portable-atomic 1.15.0, proc-macro-crate 3.5.0, proc-macro2 1.0.107, quote 1.0.47, ref-cast 1.0.27, ref-cast-impl 1.0.27, rustc-hash 2.1.4, rustix 1.1.6, rustversion 1.0.23, semver 1.0.28, serde 1.0.229, serde-untagged 0.1.9, serde_core 1.0.229, serde_derive 1.0.229, serde_derive_internals 0.29.1, serde_json 1.0.157, serde_path_to_error 0.1.20, serde_repr 0.1.21, servo_arc 0.5.0, siphasher 1.0.4, syn 1.0.109, syn 2.0.119, syn 3.0.10, thiserror 1.0.69, thiserror 2.0.21, thiserror-impl 1.0.69, thiserror-impl 2.0.21, tinyvec 1.13.3, typeid 1.0.3, winnow 0.7.15, winnow 1.0.5, x11 2.21.0, x11-dl 2.21.0, zmij 1.0.23</summary>
+<summary>MIT: adler2 2.0.1, allocator-api2 0.2.22, anyhow 1.0.105, async-channel 2.5.0, async-executor 1.14.1, async-io 2.6.0, async-lock 3.5.0, async-process 2.5.0, async-recursion 1.2.0, async-signal 0.2.14, async-task 4.7.1, async-trait 0.1.92, atk 0.19.0, atk-sys 0.19.0, atomic-waker 1.1.2, blocking 1.7.0, cairo-rs 0.22.11, cairo-sys-rs 0.22.9, camino 1.2.6, cargo-platform 0.3.3, cargo_metadata 0.23.1, concurrent-queue 2.5.0, ctor 1.0.14, displaydoc 0.2.7, dtoa 1.0.11, dyn-clone 1.0.20, endi 1.1.1, erased-serde 0.4.11, event-listener 5.4.2, event-listener-strategy 0.5.4, fastrand 2.5.0, finl_unicode 1.5.1, flume 0.11.1, futures-lite 2.6.1, gdk 0.19.0, gdk-pixbuf 0.22.11, gdk-pixbuf-sys 0.22.9, gdk-sys 0.19.0, gdkwayland-sys 0.19.0, gdkx11 0.19.0, gdkx11-sys 0.19.0, gio 0.22.11, gio-sys 0.22.11, glib 0.22.11, glib-macros 0.22.11, glib-sys 0.22.11, gobject-sys 0.22.9, gtk 0.19.0, gtk-sys 0.19.0, gtk3-macros 0.19.0, home 0.5.12, indoc 2.0.8, itoa 1.0.19, lazy_static 1.5.1, linux-raw-sys 0.12.1, minimal-lexical 0.2.1, nusb 0.2.9, once_cell 1.21.4, ordered-stream 0.2.0, pango 0.22.9, pango-sys 0.22.11, parking 2.2.1, pathdiff 0.2.3, pest 2.9.7, pest_derive 2.9.7, pest_generator 2.9.7, pest_meta 2.9.7, pest_stack_guard 1.0.1, pin-project-lite 0.2.19, piper 0.2.5, polling 3.11.0, portable-atomic 1.15.0, proc-macro-crate 3.5.0, proc-macro2 1.0.107, quote 1.0.47, ref-cast 1.0.27, ref-cast-impl 1.0.27, rustc-hash 2.1.4, rustix 1.1.6, rustversion 1.0.23, semver 1.0.28, serde 1.0.229, serde-untagged 0.1.9, serde_core 1.0.229, serde_derive 1.0.229, serde_derive_internals 0.29.1, serde_json 1.0.157, serde_path_to_error 0.1.20, serde_repr 0.1.21, servo_arc 0.5.0, siphasher 1.0.4, syn 1.0.109, syn 2.0.119, syn 3.0.10, thiserror 1.0.69, thiserror 2.0.21, thiserror-impl 1.0.69, thiserror-impl 2.0.21, tinyvec 1.13.3, typeid 1.0.3, winnow 0.7.15, winnow 1.0.5, x11 2.21.0, x11-dl 2.21.0, zmij 1.0.23, zvariant_utils 4.2.0</summary>
 
 ```text
 Permission is hereby granted, free of charge, to any
@@ -3079,6 +3125,35 @@ SOFTWARE.
 The MIT License (MIT)
 
 Copyright (c) 2018 Andy Lok <andylokandy@hotmail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+</details>
+
+<details>
+<summary>MIT: async-broadcast 0.7.2</summary>
+
+```text
+The MIT License (MIT)
+
+Copyright (c) 2020 Yoshua Wuyts
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -5166,6 +5241,72 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+```
+
+</details>
+
+<details>
+<summary>MIT: enumflags2 0.7.12</summary>
+
+```text
+Copyright (c) 2017-2023 Maik Klein, Maja Kądziołka
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+```
+
+</details>
+
+<details>
+<summary>MIT: enumflags2_derive 0.7.12</summary>
+
+```text
+Copyright (c) 2017 Maik Klein
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
 ```
 
 </details>
@@ -9180,6 +9321,39 @@ SOFTWARE.
 </details>
 
 <details>
+<summary>MIT: symlink 0.1.0</summary>
+
+```text
+Copyright (c) 2014 Chris Morgan and the Teepee project developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+```
+
+</details>
+
+<details>
 <summary>MIT: synstructure 0.14.0</summary>
 
 ```text
@@ -9195,12 +9369,70 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 </details>
 
 <details>
+<summary>MIT: sys-locale 0.3.2</summary>
+
+```text
+MIT License
+
+Copyright (c) 2021 1Password
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+</details>
+
+<details>
 <summary>MIT: tauri 2.13.0, tauri-codegen 2.8.0, tauri-macros 2.8.0, tauri-runtime 2.13.0, tauri-runtime-wry 2.13.0, tauri-utils 2.11.0</summary>
 
 ```text
 MIT License
 
 Copyright (c) 2017 - Present Tauri Apps Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+</details>
+
+<details>
+<summary>MIT: tauri-plugin-single-instance 2.5.5</summary>
+
+```text
+MIT License
+
+Copyright (c) 2017 - Present The Tauri Programme in the Commons Conservancy
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -9403,7 +9635,7 @@ SOFTWARE.
 </details>
 
 <details>
-<summary>MIT: tokio-native-tls 0.3.1, tracing 0.1.44, tracing-attributes 0.1.31, tracing-core 0.1.36, tracing-log 0.2.0, tracing-subscriber 0.3.23</summary>
+<summary>MIT: tokio-native-tls 0.3.1, tracing 0.1.44, tracing-appender 0.2.5, tracing-attributes 0.1.31, tracing-core 0.1.36, tracing-log 0.2.0, tracing-subscriber 0.3.23</summary>
 
 ```text
 Copyright (c) 2019 Tokio Contributors
@@ -9521,6 +9753,35 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+```
+
+</details>
+
+<details>
+<summary>MIT: uds_windows 1.2.1</summary>
+
+```text
+MIT License
+
+    Copyright (c) Microsoft Corporation. All rights reserved.
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE
 ```
 
 </details>
@@ -10147,6 +10408,72 @@ Redistributions of this Work must include licenses of both Chen Yuheng and Ethir
 </details>
 
 <details>
+<summary>MIT: zbus 5.19.0, zbus_macros 5.19.0, zbus_names 4.3.5, zvariant 5.15.1, zvariant_derive 5.15.1</summary>
+
+```text
+Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+```
+
+</details>
+
+<details>
+<summary>MIT: zcheapstr 1.4.0</summary>
+
+```text
+Copyright (c) 2026 Zeeshan Ali Khan & zcheapstr contributors
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+```
+
+</details>
+
+<details>
 <summary>MIT: zerocopy 0.8.66</summary>
 
 ```text
@@ -10246,15 +10573,32 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 ```text
 Copyright (c) Daniel Reiter Horn <danielrh@dropbox.com>
 
-Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
 
-1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+1. Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
 
-2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+2. Redistributions in binary form must reproduce the above copyright
+notice, this list of conditions and the following disclaimer in the
+documentation and/or other materials provided with the distribution.
 
-3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+3. Neither the name of the copyright holder nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
 
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS
+IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED
+TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED
+TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
 </details>
@@ -12770,7 +13114,7 @@ DO WHAT THE FUCK YOU WANT TO PUBLIC LICENSE
 ```text
 Apache License
                            Version 2.0, January 2004
-                        http://www.apache.org/licenses/
+                        https://www.apache.org/licenses/
 
    TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
 
@@ -12944,31 +13288,6 @@ Apache License
       of your accepting any such warranty or additional liability.
 
    END OF TERMS AND CONDITIONS
-
-   APPENDIX: How to apply the Apache License to your work.
-
-      To apply the Apache License to your work, attach the following
-      boilerplate notice, with the fields enclosed by brackets "{}"
-      replaced with your own identifying information. (Don't include
-      the brackets!)  The text should be enclosed in the appropriate
-      comment syntax for the file format. We also recommend that a
-      file or class name and description of purpose be included on the
-      same "printed page" as the copyright notice for easier
-      identification within third-party archives.
-
-   Copyright {yyyy} {name of copyright owner}
-
-   Licensed under the Apache License, Version 2.0 (the "License");
-   you may not use this file except in compliance with the License.
-   You may obtain a copy of the License at
-
-       http://www.apache.org/licenses/LICENSE-2.0
-
-   Unless required by applicable law or agreed to in writing, software
-   distributed under the License is distributed on an "AS IS" BASIS,
-   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-   See the License for the specific language governing permissions and
-   limitations under the License.
 ```
 
 </details>

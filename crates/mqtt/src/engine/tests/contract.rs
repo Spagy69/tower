@@ -550,6 +550,49 @@ fn every_publish_is_a_documented_topic() {
     );
 }
 
+/// A client that follows the whole tree (TOWER Playground's service) knows every row of the topic
+/// table: `topics::classify_published` takes each row's topic, and every topic the session
+/// publishes, for that row and nothing else.
+#[test]
+fn every_documented_topic_is_classified() {
+    use topics::{Published, Radio};
+    let pattern_of = |p: &Published| -> &'static str {
+        match p {
+            Published::Status => "gateway/status",
+            Published::Stats => "gateway/stats",
+            Published::Pairing => "gateway/pairing",
+            Published::Cmd => "gateway/cmd",
+            Published::Rsp(_) => "gateway/rsp/{id}",
+            Published::Node(_) => "nodes/{addr}",
+            Published::State(..) => "nodes/{addr}/state/{prop}",
+            Published::Event(..) => "nodes/{addr}/event/{prop}",
+            Published::Set(..) => "nodes/{addr}/set/{prop}",
+            Published::Uplink(_) => "nodes/{addr}/uplink",
+            Published::ShellReq(_) => "nodes/{addr}/shell/req",
+            Published::ShellRsp(_) => "nodes/{addr}/shell/rsp",
+            Published::ShellPending(_) => "nodes/{addr}/shell/pending",
+            Published::Radio(Radio::Rssi) => "radio/rssi",
+            Published::Radio(Radio::Rx) => "radio/rx",
+            Published::Radio(Radio::Tx) => "radio/tx",
+            Published::Other => "(not of the tree)",
+        }
+    };
+    let rows = topic_rows();
+    for row in &rows {
+        let sample = sample_of(&row.pattern);
+        assert_eq!(
+            pattern_of(&topics::classify_published(P, &sample)),
+            row.pattern,
+            "{sample}"
+        );
+    }
+    let documented: BTreeSet<&str> = rows.iter().map(|r| r.pattern.as_str()).collect();
+    for (topic, _, _) in &session().pubs {
+        let p = topics::classify_published(P, topic);
+        assert!(documented.contains(pattern_of(&p)), "{topic}: {p:?}");
+    }
+}
+
 /// The bridge subscribes to exactly the topics the table gives to clients, on start and on every
 /// broker (re)connect, takes each for a request, and neither runs nor keeps a retained one.
 #[test]

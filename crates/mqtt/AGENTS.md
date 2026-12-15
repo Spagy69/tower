@@ -2,8 +2,7 @@
 
 The host MQTT bridge (`tower gateway`'s engine, threads and embedded broker, the RPC client of
 `tower nodes` / `tower net`), a library shared by the `tower` CLI and TOWER Playground. Its API
-is [docs/cli/mqtt-api.md](../../docs/cli/mqtt-api.md); its place in the host side,
-[docs/architecture.md](../../docs/architecture.md).
+is [docs/cli/mqtt-api.md](../../docs/cli/mqtt-api.md).
 
 - **A library never prints.** A notice is a `tracing` event (the CLI shows it as `[tower]
   <message>`, keep its text as the CLI's users read it); an outcome the caller acts on is a

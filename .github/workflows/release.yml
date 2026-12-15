@@ -13,10 +13,18 @@
 # fails after tagging burns the version for both programs: dry-run a release first whenever the
 # build or its dependencies changed.
 #
-# Signing (tag runs only, in the `signing` environment; docs/architecture.md lists its secrets and
-# variables): Developer ID, hardened runtime and notarization for the macOS app, its dmg and the
-# universal `tower`; Azure Artifact Signing (Authenticode) for the two Windows exes. The sign jobs
-# are separate from the builds, so no dependency's build script ever runs next to a credential.
+# Signing (tag runs only, in the `signing` environment): Developer ID, hardened runtime and
+# notarization for the macOS app, its dmg and the universal `tower`; Azure Artifact Signing
+# (Authenticode) for the two Windows exes. The sign jobs are separate from the builds, so no
+# dependency's build script ever runs next to a credential.
+#
+# What the maintainer creates for it: a GitHub environment `signing` limited to `v*` tags with a
+# required reviewer, holding the secrets APPLE_CERTIFICATE (a base64 `.p12`),
+# APPLE_CERTIFICATE_PASSWORD and APPLE_API_KEY_P8, and the variables APPLE_API_KEY,
+# APPLE_API_ISSUER, AZURE_CLIENT_ID, AZURE_TENANT_ID and AZURE_SUBSCRIPTION_ID; on the Azure side
+# an Entra app with the "Artifact Signing Certificate Profile Signer" role on the `hardwario`
+# profile and a federated credential for `repo:hardwario/tower:environment:signing`
+# (tower-bridge's `docs/release.md` describes the setup).
 
 name: Release
 
@@ -40,8 +48,8 @@ env:
   # MUST equal `channel` in rust-toolchain.toml (ci.yml's `audit` job enforces it).
   RUST_TOOLCHAIN: "1.100.1"
 
-# Every action is pinned to a full commit SHA (the comment names the release); Dependabot keeps
-# the pins current. No build cache anywhere: a cache saved under a tag is never reused, and a
+# Every action is pinned to a full commit SHA (the comment names the release), bumped with a
+# 7-day cooldown. No build cache anywhere: a cache saved under a tag is never reused, and a
 # release should not restore one.
 jobs:
   # Gate 1: only a tag that names a commit already on main, whose CI went green, may release:

@@ -1,0 +1,228 @@
+//! What the service knows, for the window and for its own decisions: the gateway's, the link's and
+//! the broker's state, the gateway's retained status, statistics and pairing window, and the
+//! registry with each node's latest values. The hub thread is its only writer; anyone may read a
+//! [`Snapshot`]. Every type here is plain data with serde, as the app's IPC carries it.
+
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex, RwLock};
+
+use serde::Serialize;
+use tower_mqtt::payload;
+
+use crate::Paths;
+use crate::devices::Ports;
+use crate::mqtt_log::{MqttLog, MqttMessage};
+use crate::settings::Settings;
+
+/// The local gateway.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum GatewayState {
+    /// Not run here: remote mode.
+    Off,
+    /// No Radio Dongle among the USB serial ports (or several, which the settings must choose
+    /// between): looking again every few seconds.
+    Searching {
+        reason: String,
+    },
+    Starting {
+        port: String,
+    },
+    /// The bridge runs (its firmware and version are in `gateway/status`, [`Snapshot::status`]).
+    Running {
+        port: String,
+        addr: String,
+        /// The serial link: down while the dongle is unplugged (the bridge reopens it).
+        serial_up: bool,
+    },
+    /// The device on the port is not a gateway this build can drive (other firmware, another
+    /// schema): tried again when the USB ports change.
+    Refused {
+        port: Option<String>,
+        reason: String,
+    },
+    /// The port is open by another program (`tower gateway`, `tower console`).
+    Busy {
+        port: Option<String>,
+        error: String,
+    },
+    /// It could not start, or stopped (the configuration, the broker, the engine).
+    Lost {
+        error: String,
+    },
+}
+
+/// The MQTT link the service reads the network through.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum LinkState {
+    Disconnected,
+    Connecting {
+        target: String,
+        error: Option<String>,
+    },
+    Connected {
+        target: String,
+    },
+    /// The link cannot be set up as the settings are (a login half given, an unreadable TLS
+    /// file, a host that does not parse): no retry until they change.
+    Failed {
+        target: String,
+        error: String,
+    },
+    /// The gateway publishes another payload schema (`gateway/status`'s `schema`): one of the two
+    /// was built from another checkout.
+    SchemaMismatch {
+        theirs: u32,
+        ours: u32,
+    },
+}
+
+/// The embedded broker (local mode).
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum BrokerState {
+    Off,
+    Listening { addr: String, tls: bool, login: bool },
+    Error { message: String },
+}
+
+/// One node: its registry row, its pending remote-shell queue, its properties' latest values.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct NodeState {
+    #[serde(flatten)]
+    pub node: payload::Node,
+    pub addr_num: u32,
+    pub pending: Vec<payload::PendingEntry>,
+    /// Retained `state/{prop}` values by property name.
+    pub states: BTreeMap<String, payload::State>,
+    /// When the node was last heard (Unix seconds): the newest `ts` of its states and events.
+    /// The registry's `last_seen` is not aged between refreshes (docs/cli/mqtt-api.md), so it
+    /// cannot say this.
+    pub heard_ts: Option<u64>,
+}
+
+/// A property's new value (`nodes/{addr}/state/{prop}`).
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct StateSample {
+    pub addr: u32,
+    pub prop: String,
+    pub value: serde_json::Value,
+    pub ts: u64,
+}
+
+/// One event (`nodes/{addr}/event/{prop}`).
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct EventSample {
+    pub addr: u32,
+    pub prop: String,
+    pub value: serde_json::Value,
+    pub count: u32,
+    pub counter: u32,
+    pub ts: u64,
+}
+
+/// Everything at one moment.
+#[derive(Clone, Debug, Serialize)]
+pub struct Snapshot {
+    pub settings: Arc<Settings>,
+    /// The settings file did not exist: the first run (the GUI's first-run card).
+    pub first_run: bool,
+    pub gateway: GatewayState,
+    pub link: LinkState,
+    pub broker: BrokerState,
+    /// The retained `gateway/status`, `gateway/stats`, `gateway/pairing`.
+    pub status: Option<payload::Status>,
+    pub stats: Option<payload::Stats>,
+    pub pairing: Option<payload::Pairing>,
+    pub nodes: BTreeMap<u32, NodeState>,
+}
+
+/// The service's state, shared by the hub thread (the writer), the service's methods and the
+/// observer.
+pub struct ServiceState {
+    pub paths: Paths,
+    pub simulated: bool,
+    /// The program that runs the service (`tower-gui`), and its version.
+    pub program: String,
+    pub version: String,
+    pub(crate) inner: RwLock<Snapshot>,
+    /// The MQTT explorer's feed, apart from the snapshot (it is large and read by sequence).
+    pub(crate) mqtt: Mutex<MqttLog>,
+    /// The ports the app is flashing or pairing on, kept from the supervisor (`devices`).
+    pub(crate) ports: Arc<Ports>,
+}
+
+impl ServiceState {
+    pub(crate) fn new(
+        paths: Paths,
+        simulated: bool,
+        program: String,
+        version: String,
+        settings: Settings,
+        first_run: bool,
+    ) -> Self {
+        let mqtt = Mutex::new(MqttLog::new(settings.mqtt_log_size as usize));
+        Self {
+            paths,
+            simulated,
+            program,
+            version,
+            mqtt,
+            ports: Arc::default(),
+            inner: RwLock::new(Snapshot {
+                settings: Arc::new(settings),
+                first_run,
+                gateway: GatewayState::Off,
+                link: LinkState::Disconnected,
+                broker: BrokerState::Off,
+                status: None,
+                stats: None,
+                pairing: None,
+                nodes: BTreeMap::new(),
+            }),
+        }
+    }
+
+    /// Everything, now.
+    pub fn snapshot(&self) -> Snapshot {
+        self.read().clone()
+    }
+
+    /// The settings in force.
+    pub fn settings(&self) -> Arc<Settings> {
+        self.read().settings.clone()
+    }
+
+    /// The registry, in address order.
+    pub fn nodes(&self) -> Vec<NodeState> {
+        self.read().nodes.values().cloned().collect()
+    }
+
+    pub fn gateway(&self) -> GatewayState {
+        self.read().gateway.clone()
+    }
+
+    pub fn link(&self) -> LinkState {
+        self.read().link.clone()
+    }
+
+    /// The MQTT explorer's messages after sequence number `after` (all with `None`), oldest
+    /// first.
+    pub fn mqtt_log(&self, after: Option<u64>) -> Vec<MqttMessage> {
+        self.mqtt_ring().since(after)
+    }
+
+    pub(crate) fn mqtt_ring(&self) -> std::sync::MutexGuard<'_, MqttLog> {
+        self.mqtt.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn read(&self) -> std::sync::RwLockReadGuard<'_, Snapshot> {
+        // A writer that panicked left the data as it was: still the best there is.
+        self.inner.read().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub(crate) fn write(&self) -> std::sync::RwLockWriteGuard<'_, Snapshot> {
+        self.inner.write().unwrap_or_else(|e| e.into_inner())
+    }
+}

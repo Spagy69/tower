@@ -510,7 +510,7 @@ def npm() -> list[Package]:
 
 
 # ---------------------------------------------------------------------------------------------
-# Other components: fonts and icons (with the shell, gui/TASKS.md GT2), the AppImage's libraries
+# Other components: fonts and icons (with the shell, T41), the AppImage's libraries
 
 
 @dataclass(frozen=True)

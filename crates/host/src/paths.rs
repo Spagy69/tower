@@ -13,7 +13,7 @@
 //!
 //! What lives there: `history` (the shell history of the CLI's console, gateway and `tower
 //! shell`; see [`Paths::shell_history`]), and the app's `settings.json`, `history.db`,
-//! `rules.json`, `dashboard.json`, `logs/`, `tower.lock` (docs/architecture.md, *Data folder*).
+//! `rules.json`, `dashboard.json`, `logs/`, `tower.lock`.
 
 use std::path::{Path, PathBuf};
 
@@ -60,6 +60,21 @@ impl Paths {
     /// The shell history file (one command per line), shared by every shell of the CLI.
     pub fn shell_history(&self) -> PathBuf {
         self.root.join("history")
+    }
+
+    /// The app's settings (`settings.json`, owned by `tower-hub`).
+    pub fn settings(&self) -> PathBuf {
+        self.root.join("settings.json")
+    }
+
+    /// The lock a running instance holds (`tower.lock`, see `tower-hub`'s `lock`).
+    pub fn lock(&self) -> PathBuf {
+        self.root.join("tower.lock")
+    }
+
+    /// The app's log files (`logs/`, a daily rolling file).
+    pub fn logs(&self) -> PathBuf {
+        self.root.join("logs")
     }
 }
 
@@ -110,5 +125,7 @@ mod tests {
         let paths = resolve_with(p("/d"), None, None, None, true).unwrap();
         assert_eq!(paths.root(), Path::new("/d/simulated"));
         assert_eq!(paths.shell_history(), Path::new("/d/simulated/history"));
+        assert_eq!(paths.settings(), Path::new("/d/simulated/settings.json"));
+        assert_eq!(paths.lock(), Path::new("/d/simulated/tower.lock"));
     }
 }

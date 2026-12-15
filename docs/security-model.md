@@ -266,7 +266,8 @@ registered address by design (an authenticated host action: the re-provision pat
 ### 4.7 Supply chain and CI (`.github/`)
 
 - One pinned Rust toolchain (1.100.1), committed lockfiles, `--locked` everywhere, `cargo audit`
-  on every lockfile in CI, Dependabot (cargo, actions, toolchain) with a cooldown.
+  on every lockfile in CI, dependency bumps with a 7-day cooldown (Dependabot's version
+  updates until 2026-12-12; their successor is TASKS.md D28).
 - Every GitHub Action pinned to a full commit SHA; workflows default to a read-only token;
   write permission only in the release publish job.
 - Releases (`v*` tags, `release.yml`) build the `tower` archives, TOWER Playground and the

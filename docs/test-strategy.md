@@ -18,6 +18,7 @@ power-switching USB hub, the PPK2, a board for the rogue firmware).
 |-------|-------|------|
 | Unit and host tests of every crate, the CLI and the gateway engine | `just test` | CI, every push |
 | The MQTT API page held against the bridge: topics, retain flags, payload fields and types, the RPC ops, error texts, property tables (layer 8) | `crates/mqtt/src/engine/tests/contract.rs`, in `just test` | CI, every push |
+| The host service end to end without hardware: the simulated dongle under the real bridge and embedded broker, the hub's MQTT link, the registry, states, events, RPCs, OTA pairing, the lock, remote mode (layer 8) | `crates/hub/tests/service.rs`, in `just test` | CI, every push |
 | Frame snapshots of both TUIs at three terminal sizes: the screen, its colours and attributes, the cursor (layer 8) | `cli/src/snapshots/`, `cli/src/gateway/snapshots/`, in `just test` | CI, every push |
 | Fuzzing of the pure kernels (frames, radio envelopes, KV store, radio and shell kernels) | `fuzz/`, `just fuzz` | CI, weekly (nightly toolchain) |
 | Mutation testing of the shared kernels (`tower-net`, `tower-kv`, `tower-protocol`, `tower-gateway`, `tower-radio`, `tower-shell`, `tower-taf`, `tower-modules`): no mutant survives unexplained (layer 6) | `just mutants`, `.cargo/mutants.toml` | CI, weekly |
@@ -254,8 +255,21 @@ debounce and EXTI are covered, not only `button simulate`. Fail on a budget over
   prose states (id length, payload cap, timeouts) against the constants. Plain assertions on
   `serde_json::Value`, no schema language: the page is the schema. Not held: the prose on
   behavior over time, and the numbers that live in the firmware (registry and queue sizes).
+  Since 2026-12-14 also: every row of the topic table, and every topic of the session, is
+  classified by `topics::classify_published` to its own pattern
+  (`every_documented_topic_is_classified`), which is how the host service reads the tree.
   **Still to do:** a CI job against a real mosquitto with TLS, logins and a broker restart (the
   CLI's own tests cover the embedded broker and its TLS front end, not an external one).
+- **The host service: in place** (2026-12-14). `crates/hub/tests/service.rs` starts `tower-hub`
+  in a temporary data folder with the simulated dongle (`simulate::FakeDongle` at
+  `Pace::FAST`) under the real bridge, with the embedded broker on a free loopback port, and
+  reads it as the app does: the gateway running and online, a named node of every standard kind
+  with its states, an event, `node_list`, an unknown op's error text, an OTA pairing that joins
+  a sixth node with its SAS; also a second instance refused by the lock, remote mode without a
+  broker (an RPC fails at once), and settings that say whether they apply now or at the next
+  start. About two seconds, no hardware. **Still to do:** a refused or busy dongle (the
+  supervisor's retry policy is held only by its unit tests), and the window's side once the app
+  has one (T41).
 - **USB plug cycling:** a power-switching hub cycling a node's and the dongle's USB while the
   gateway streams, which exercises the console teardown and rebuild (the TX ring's drain and
   wakers).

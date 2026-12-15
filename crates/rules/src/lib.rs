@@ -15,7 +15,7 @@
 //! **Status (T37): a skeleton.** The data, the engine's plumbing (the [`World`], timers routed to
 //! the rule that armed them, event de-duplication, [`Engine::replace`]) and the [`Rule`] trait
 //! are here; a [`DataRule`] does not act yet. Its semantics and their tests come with phase 5
-//! (gui/TASKS.md, GT6; the design: docs/architecture.md, *The rules engine*).
+//! (TASKS.md, T45).
 
 mod engine;
 mod spec;

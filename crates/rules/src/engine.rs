@@ -382,8 +382,8 @@ impl Rule for DataRule {
         &self.spec.id
     }
 
-    /// Not yet: the triggers, conditions and actions of the spec (docs/architecture.md,
-    /// *Semantics*) come with phase 5 (gui/TASKS.md, GT6). Until then a data rule emits nothing.
+    /// Not yet: the triggers, conditions and actions come with phase 5 (TASKS.md, T45). Until
+    /// then a data rule emits nothing.
     fn handle(&mut self, _input: &Input, _world: &World, _ctx: &mut Ctx) {}
 }
 

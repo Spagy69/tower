@@ -183,9 +183,169 @@ pub fn classify(prefix: &str, topic: &str) -> Inbound {
     Inbound::Other
 }
 
+/// A radio diagnostic topic.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Radio {
+    Rssi,
+    Rx,
+    Tx,
+}
+
+/// What any topic of the tree means to a client that follows the whole of it (`{prefix}#`, as
+/// TOWER Playground's service does): the gateway's publishes and the clients' requests alike.
+/// [`classify`] is the gateway's narrower view of what it subscribes to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Published {
+    /// `gateway/status`: [`payload::Status`](crate::payload::Status).
+    Status,
+    /// `gateway/stats`: [`payload::Stats`](crate::payload::Stats).
+    Stats,
+    /// `gateway/pairing`: [`payload::Pairing`](crate::payload::Pairing).
+    Pairing,
+    /// `gateway/cmd`: a client's RPC request.
+    Cmd,
+    /// `gateway/rsp/{id}`: the response to request `id`.
+    Rsp(String),
+    /// `nodes/{addr}`: [`payload::Node`](crate::payload::Node); an empty payload = removed.
+    Node(u32),
+    /// `nodes/{addr}/state/{prop}`: a property's retained value; `prop` may be grouped
+    /// (`temperature/system`); an empty payload = gone.
+    State(u32, String),
+    /// `nodes/{addr}/event/{prop}`: [`payload::PropEvent`](crate::payload::PropEvent).
+    Event(u32, String),
+    /// `nodes/{addr}/set/{prop}`: a client's set.
+    Set(u32, String),
+    /// `nodes/{addr}/uplink`: the raw envelope (diagnostic).
+    Uplink(u32),
+    /// `nodes/{addr}/shell/req`: a client's remote-shell line.
+    ShellReq(u32),
+    /// `nodes/{addr}/shell/rsp`: a response chunk.
+    ShellRsp(u32),
+    /// `nodes/{addr}/shell/pending`: the node's queue mirror.
+    ShellPending(u32),
+    /// `radio/rssi|rx|tx`.
+    Radio(Radio),
+    /// Not a topic of the tree (another prefix, a malformed address, an unknown level).
+    Other,
+}
+
+/// Classify any topic under `prefix` (see [`Published`]). Strict like [`classify`]: a node
+/// address is [`parse_node_hex`]'s, a property one level (two for a grouped state), an RPC id
+/// one level.
+pub fn classify_published(prefix: &str, topic: &str) -> Published {
+    let Some(rest) = topic.strip_prefix(prefix) else {
+        return Published::Other;
+    };
+    let one = |s: &str| !s.is_empty() && !s.contains('/');
+    match rest {
+        "gateway/status" => return Published::Status,
+        "gateway/stats" => return Published::Stats,
+        "gateway/pairing" => return Published::Pairing,
+        "gateway/cmd" => return Published::Cmd,
+        "radio/rssi" => return Published::Radio(Radio::Rssi),
+        "radio/rx" => return Published::Radio(Radio::Rx),
+        "radio/tx" => return Published::Radio(Radio::Tx),
+        _ => {}
+    }
+    if let Some(id) = rest.strip_prefix("gateway/rsp/") {
+        return if one(id) {
+            Published::Rsp(id.to_string())
+        } else {
+            Published::Other
+        };
+    }
+    let Some(tail) = rest.strip_prefix("nodes/") else {
+        return Published::Other;
+    };
+    let (hex, sub) = tail.split_once('/').unwrap_or((tail, ""));
+    let Some(addr) = parse_node_hex(hex) else {
+        return Published::Other;
+    };
+    if !tail.contains('/') {
+        return Published::Node(addr);
+    }
+    match sub {
+        "uplink" => Published::Uplink(addr),
+        "shell/req" => Published::ShellReq(addr),
+        "shell/rsp" => Published::ShellRsp(addr),
+        "shell/pending" => Published::ShellPending(addr),
+        _ => match sub.split_once('/') {
+            Some(("state", prop))
+                if one(prop) || prop.split_once('/').is_some_and(|(a, b)| one(a) && one(b)) =>
+            {
+                Published::State(addr, prop.to_string())
+            }
+            Some(("event", prop)) if one(prop) => Published::Event(addr, prop.to_string()),
+            Some(("set", prop)) if one(prop) => Published::Set(addr, prop.to_string()),
+            _ => Published::Other,
+        },
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_topic_of_the_tree_is_classified() {
+        let p = "tower/";
+        let a = "0x0000ab12";
+        let c = |rel: &str| classify_published(p, &format!("{p}{rel}"));
+        assert_eq!(c("gateway/status"), Published::Status);
+        assert_eq!(c("gateway/stats"), Published::Stats);
+        assert_eq!(c("gateway/pairing"), Published::Pairing);
+        assert_eq!(c("gateway/cmd"), Published::Cmd);
+        assert_eq!(c("gateway/rsp/u-1"), Published::Rsp("u-1".into()));
+        assert_eq!(c(&format!("nodes/{a}")), Published::Node(0xAB12));
+        assert_eq!(
+            c(&format!("nodes/{a}/state/temperature/system")),
+            Published::State(0xAB12, "temperature/system".into())
+        );
+        assert_eq!(
+            c(&format!("nodes/{a}/state/setpoint")),
+            Published::State(0xAB12, "setpoint".into())
+        );
+        assert_eq!(
+            c(&format!("nodes/{a}/event/button")),
+            Published::Event(0xAB12, "button".into())
+        );
+        assert_eq!(
+            c(&format!("nodes/{a}/set/power-relay")),
+            Published::Set(0xAB12, "power-relay".into())
+        );
+        assert_eq!(c(&format!("nodes/{a}/uplink")), Published::Uplink(0xAB12));
+        assert_eq!(c(&format!("nodes/{a}/shell/req")), Published::ShellReq(0xAB12));
+        assert_eq!(c(&format!("nodes/{a}/shell/rsp")), Published::ShellRsp(0xAB12));
+        assert_eq!(
+            c(&format!("nodes/{a}/shell/pending")),
+            Published::ShellPending(0xAB12)
+        );
+        assert_eq!(c("radio/rssi"), Published::Radio(Radio::Rssi));
+        assert_eq!(c("radio/rx"), Published::Radio(Radio::Rx));
+        assert_eq!(c("radio/tx"), Published::Radio(Radio::Tx));
+        // What is not of the tree.
+        for rel in [
+            "gateway",
+            "gateway/rsp/",
+            "gateway/rsp/a/b",
+            "nodes/0xab12",
+            "nodes/garbage/state/x",
+            &format!("nodes/{a}/state/"),
+            &format!("nodes/{a}/state/a/b/c"),
+            &format!("nodes/{a}/event/a/b"),
+            &format!("nodes/{a}/set/a/b"),
+            &format!("nodes/{a}/other"),
+            "radio/other",
+        ] {
+            assert_eq!(c(rel), Published::Other, "{rel}");
+        }
+        assert_eq!(classify_published(p, "other/gateway/status"), Published::Other);
+        assert_eq!(
+            classify_published("", "gateway/status"),
+            Published::Status,
+            "no prefix"
+        );
+    }
 
     #[test]
     fn prefix_normalization() {

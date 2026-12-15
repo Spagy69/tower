@@ -1,0 +1,90 @@
+import { describe, expect, it } from "vitest";
+import { actions, flashFraction, imagesFor, isNodeImage, kib, pairing, pairingBroken } from "./devices";
+import type { Described, Device, FirmwareImage } from "./types";
+
+function image(name: string): FirmwareImage {
+  return { name, size: 1024, modified_ms: null, board: name === "radio_gateway" ? "radio_dongle" : "core_module" };
+}
+
+const SET = ["blinky", "radio_climate", "radio_gateway", "radio_button", "zeta"].map(image);
+
+describe("imagesFor", () => {
+  it("offers the gateway for a dongle and the rest for a Core Module, in order", () => {
+    expect(imagesFor(SET, "radio_dongle", false).map((i) => i.name)).toEqual(["radio_gateway"]);
+    expect(imagesFor(SET, "core_module", false).map((i) => i.name)).toEqual([
+      "radio_button",
+      "radio_climate",
+      "blinky",
+      "zeta",
+    ]);
+    expect(imagesFor(SET, "core_module", true)[0].name).toBe("radio_gateway");
+  });
+});
+
+describe("flashFraction", () => {
+  it("runs from connecting to starting without going past 1", () => {
+    expect(flashFraction({ phase: "connecting", attempt: 1, of: 5 })).toBeLessThan(0.05);
+    expect(flashFraction({ phase: "erase", done: 0, total: 0 })).toBeCloseTo(0.05);
+    expect(flashFraction({ phase: "write", done: 50, total: 100 })).toBeCloseTo(0.525);
+    expect(flashFraction({ phase: "verify", done: 200, total: 100 })).toBeCloseTo(0.98);
+    expect(flashFraction({ phase: "starting" })).toBeLessThan(1);
+  });
+});
+
+describe("the board helpers", () => {
+  const core: Device = { port: "/dev/a", board: "core_module", usb_serial: null, gateway: false };
+  const node: Described = {
+    state: "tower",
+    role: "node",
+    firmware: "radio_button",
+    version: "v1",
+    addr: "0x00000001",
+    provisioned: false,
+    paired_to: null,
+  };
+
+  it("offers what a board can do", () => {
+    expect(actions(core, node)).toEqual({ flash: true, pair: true, reset: true });
+    expect(actions(core, { state: "silent" })).toEqual({ flash: true, pair: false, reset: true });
+    expect(actions({ ...core, gateway: true }, null)).toEqual({ flash: false, pair: false, reset: false });
+    expect(actions({ ...core, board: "core_module_r1" }, node).flash).toBe(false);
+  });
+
+  it("knows node images and sizes", () => {
+    expect(isNodeImage("radio_climate")).toBe(true);
+    expect(isNodeImage("radio_gateway")).toBe(false);
+    expect(isNodeImage("blinky")).toBe(false);
+    expect(kib(166_776)).toBe(163);
+  });
+});
+
+describe("pairing", () => {
+  const GW = "0x00a1b2c3";
+  const registry = [{ addr_num: 0xab10, name: "kitchen" }];
+  const board = (paired_to: string | null, addr = "0x0000ab10") => ({ addr, paired_to });
+
+  it("reads both records: the board's key and the gateway's registry", () => {
+    expect(pairing(board(GW), GW, registry)).toEqual({ kind: "here", name: "kitchen" });
+    expect(pairing(board("0xa1b2c3"), GW, registry)).toEqual({ kind: "here", name: "kitchen" });
+    expect(pairing(board(GW, "0x0000ee01"), GW, registry)).toEqual({ kind: "orphan" });
+    expect(pairing(board(null), GW, registry)).toEqual({ kind: "lost_key", name: "kitchen" });
+    expect(pairing(board("0x00000bad"), GW, registry)).toEqual({ kind: "lost_key", name: "kitchen" });
+    expect(pairing(board("0x00000bad", "0x0000ee01"), GW, registry)).toEqual({
+      kind: "elsewhere",
+      gateway: "0x00000bad",
+    });
+    expect(pairing(board(null, "0x0000ee01"), GW, registry)).toEqual({ kind: "none" });
+  });
+
+  it("only reads the board's record without a gateway online", () => {
+    expect(pairing(board(GW), null, [])).toEqual({ kind: "credentials", gateway: GW });
+    expect(pairing(board(null), null, [])).toEqual({ kind: "none" });
+  });
+
+  it("flags the two records disagreeing", () => {
+    expect(pairingBroken({ kind: "orphan" })).toBe(true);
+    expect(pairingBroken({ kind: "lost_key", name: "x" })).toBe(true);
+    expect(pairingBroken({ kind: "here", name: "x" })).toBe(false);
+    expect(pairingBroken({ kind: "none" })).toBe(false);
+  });
+});

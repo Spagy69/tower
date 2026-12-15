@@ -1,7 +1,8 @@
 # TASKS
 
 The one list of TOWER work: numbered **decisions** waiting for the maintainer and numbered
-**tasks**. It replaced `TODO.md` and `firmware/TODO.md` (2026-11-09).
+**tasks**. It replaced `TODO.md` and `firmware/TODO.md` (2026-11-09) and took in `gui/TASKS.md`
+(2026-12-15, T48).
 
 Every working session keeps this file current, so the next one can resume from it alone
 (AGENTS.md, "Tasks and sessions"):
@@ -18,21 +19,271 @@ Task status: `open`, `in progress`, `waiting (Dn)` (blocked on a decision), `don
 
 ## In progress
 
+### T43. Phase 3: firmware (GT4)
+
+Status: in progress (2026-12-14), the Devices page first (flash and pair by cable from the app,
+asked for after a board without TOWER firmware could not be paired); like the MQTT page it rests
+on the device protocol and the flasher, not on the menu, so the official plan is unlikely to
+change it. The images of a development build come from the checkout (`just gui-firmware`).
+
+- [ ] `tower-flasher` in the app (UART and DFU), `target.rs` moved to `tower-host`
+  - [x] The hub's `devices` module: the TOWER boards on USB (the gateway's port marked), `Describe`
+        of a free port, reset, flash with progress (UART), cable pairing through the service's RPC
+        (describe, `node_add`, `Provision`, the rollback); ports claimed so the supervisor keeps off
+        them, and a nudge that retries a refused dongle after a flash; tests
+  - [ ] DFU (the Core Module r1) and the DFU device list; `target.rs` into `tower-host`
+- [ ] The Devices page: the USB list with `Describe` when free, `FlashWizard` (the bundled
+      matched set or a file, confirm, progress, done or error with hints), Reset, Pair by cable
+  - [x] Commands `list_devices`, `describe_device`, `reset_device`, `list_firmware`,
+        `flash_firmware` (the `flash-progress` event), `pair_by_cable`
+  - [x] The page: cards per board, the wizard (the set filtered to the board, "Show all"),
+        progress, done ("Next: pair it") or the error with hints; pair by cable with a name;
+        `en` + `cs`
+  - [x] Unit tests, preview mocks, smoke cases
+  - [x] A node's pairing from both records, the board's (`Describe`) and the gateway's registry:
+        paired here, orphan (the gateway removed it), lost key (the board was wiped), elsewhere,
+        or only the board's side while no gateway is online; the two broken ones in amber
+  - [x] Tried with a board (2026-12-15, by the maintainer: `radio_gateway` flashed onto the
+        Radio Dongle from the page, two boards paired, the pairing line now tells the states
+        apart); Reset not reported yet
+  - [ ] Later: Browse for a `.bin` (needs a file dialog plugin)
+- [ ] The matched images bundled at build time (the `firmware` CI job's artifacts as Tauri
+      resources; a dev build downloads the release's `tower-firmware-v<version>.zip`)
+  - [x] Development builds: `just gui-firmware` builds the release's set into
+        `gui/src-tauri/firmware/` (not committed), which a debug build reads
+- [ ] The gateway pause while its dongle is flashed (the started engine cannot stop: its serial
+      thread has to let the port go); the `wrong_firmware` / `schema_mismatch` banner actions
+- [ ] The first-run card's "flash `radio_gateway`" step wired to the wizard
+
+**Done when.** A fresh Core Module becomes a `radio_climate` node from the app alone and is
+paired by cable; a dongle on another schema is reflashed from the banner. Deferred: the console.
+
+### T42. Phase 2: control and see (GT3)
+
+Status: in progress (2026-12-14), the MQTT ring and page first: they rest on the MQTT API,
+not on the GUI's plan, so they are unlikely to change while the official plan is pending; the
+rest of the phase after T41.
+
+- [ ] The node detail (State with `TopicInfo`, Controls with pending, Settings, live Events, the
+      Remote shell, Danger)
+- [ ] The property tables in the snapshot (`kinds`), `props.ts` (`widgetFor`, `health`,
+      `groupByAccess`, `labelOf`), `PropertyWidget` and its five widgets, `pending.svelte.ts`
+- [ ] `set_property` validation in the back end (range, settable, kind known, gateway down)
+- [ ] The shell surface (`send_shell`, `drop_queued`, `list_queue`, `shell-response`,
+      `shell-pending`)
+- [x] The MQTT message ring in the hub (sequence numbers, both directions, secrets redacted;
+      moved here from T40, 2026-12-14; done 2026-12-14)
+  - [x] The ring (`mqtt_log_size`), `#` on the embedded broker, `Observer::mqtt_message`
+  - [x] Publishing through the hub (the bridge's retain refusals), clear; tests on the
+        simulated dongle
+- [ ] The MQTT page (the ring, filters, pins, the publish form, `mqtt_watch` on an external
+      broker, export)
+  - [x] The commands and the batched `mqtt-messages` event
+  - [x] The page: head, toolbar (filter with wildcards, node, direction, retained,
+        auto-scroll), pinned topics, the list, the publish form; `en` + `cs`
+  - [x] Unit tests (topic filter, ring), preview mocks, smoke cases
+  - [x] Tried with the dongle (2026-12-14: sets published from the page reached a node and its
+        `state` confirmations came back; the hidden-row bug it found is fixed)
+  - [ ] Later: export (needs a save dialog plugin), `mqtt_watch` (needs remote mode)
+- [ ] Preview and smoke cases for every state of the phase
+
+**Done when.** A relay is switched from the detail with the pending state clearing on the node's
+report; a remote shell line runs; the MQTT page shows the `set` the GUI sent. Deferred: charts,
+history, rules.
+
+### T41. Phase 1: the shell and the Nodes page (GT2)
+
+Status: in progress (2026-12-14). Order: the Tauri side on the hub service and the Nodes page
+first, so the maintainer can try it with a Radio Dongle; then simulated mode, Settings, the
+banners and the rest of the shell.
+
+- [x] Milestone 1 built (2026-12-14): the Tauri side (the service in the app, `AppObserver`,
+      the phase's commands, `logging.rs`, single instance, `--simulate`), the copied shell and
+      style with the sidebar and every nav entry, the Nodes page (pairing, table, rename,
+      remove, gateway card, banners), `en` + `cs` (a node is "uzel" in Czech); the preview's
+      mocks and 16 smoke cases (Chrome and WebKit), unit tests of `status.ts` and `format.ts`;
+      `tower-hub`: `NodeState.heard_ts`, `Service::shutdown(&self)`
+- [x] Milestone 1 tried (2026-12-14), by the maintainer with a Radio Dongle (`radio_gateway`),
+      a `radio_button` and a `radio_climate` board, all flashed from the checkout: **pairing
+      over the air works** (the Climate Module board paired twice from the app, the SAS logged
+      by the dongle; a window that ran out without the gesture logged as such), removing and
+      cable pairing (`tower nodes add --port`, the app running) work, "Last heard" follows a
+      tilt of either board
+- [x] From that test: rumqttd off in the app's default log filter (as in the CLI: it logged the
+      broker's start-up probe and the service's link at exit as errors); the log file without
+      ANSI codes (`PlainFields`); the dongle's log lines in the log file, and a pairing window
+      that closed without a join
+- [ ] `docs/gui/design.md` follows what the phase built: the IPC carries the hub's serde
+      shapes (`GatewayState` / `LinkState` / `BrokerState` tagged by `state`) and Unix seconds,
+      not the design's milliseconds; health from `heard_ts` and the node's `heartbeat`
+
+- [ ] The copied shell and style (`app.css`, fonts, logos, `App.svelte`, the sidebar, the status
+      block, badges, About); i18n `en` + `cs`; `src/preview.ts` mocking the phase's commands;
+      `scripts/ui-smoke.ts` with the phase's cases (T38 left a placeholder page, a preview
+      that mocks only the version, one smoke case and `src/repo.test.ts`)
+- [ ] The app's own icon (`gui/src-tauri/icons`: T38 copied tower-bridge's as a placeholder)
+- [ ] The `gui` CI job green (T38)
+- [ ] The Tauri shell: the window (`main`, 1060 x 820, min 780 x 560), `logging.rs`, single
+      instance, update notices, `AppObserver` turning Observer calls into events, the commands
+      of the phase
+- [ ] The Nodes page: the pairing panel (OTA window, SAS, cancel, errors with hints), the table
+      (rename, remove with inline confirm), the gateway card
+- [ ] The banners (every row but the API one) and the first-run card
+- [ ] Settings General / Gateway / About
+- [ ] Simulated mode (`--simulate`, "Try the demo")
+- [ ] `gui/AGENTS.md` + `CLAUDE.md`, `gui/README.md`
+
+**Done when.** A user with a dongle pairs a node, names it and sees it in the table; the same
+flow runs in simulated mode in CI; every nav entry exists ("Coming in a later version" on the
+unbuilt pages).
+
+### T36. Graphical interface
+
+Status: in progress (2026-12-08). The GUI's phases are T40 to T47 and its decisions D29 to
+D34 (until 2026-12-15 GT1 to GT8 and GD1 to GD6 in `gui/TASKS.md`, T48); the monorepo-wide
+parts (the crate split, the workspace, CI and the release line) are T37 and T38.
+Since 2026-12-15 the GUI's work comes as tasks from Hynek.
+
+- [x] Survey of the current tools and the neighbouring projects (tower-bridge, HARDWARIO
+      Playground) (2026-12-08)
+- [x] What the previous generation's Node-RED flows did and what the GUI needs instead:
+      `docs/gui/node-red.md` (2026-12-09)
+- [x] D21: no bundled Node-RED; a core that works on its own, composable and hackable from
+      outside (2026-12-09)
+- [x] The design: `docs/architecture.md` (the crates, the service, the rules engine, the
+      store, the REST API, build and release; removed 2026-12-15, T48) and `docs/gui/design.md`
+      (the pages, the dashboard generation, the IPC contract, the phases); D22 to D24 answered
+      (2026-12-09)
+- [ ] T37 (done 2026-12-10), T38 (its build side), then T40 to T47: T40 done 2026-12-14 (the
+      service, `crates/hub`), T41 to T43 in progress
+
+## Decisions
+
+- **D34. The Console in the GUI (GD6).** Options: (a) phase 7 (the CLI's `tower console`
+  covers it; the GUI's value for beginners is flashing and pairing); (b) phase 3 with the
+  Devices page. Recommendation: (a).
+- **D28. What keeps the dependencies current now that Dependabot is gone (T26).** The maintainer
+  removed `.github/dependabot.yml` (ea3eab6, 2026-12-12): the organization turns Dependabot off,
+  "dependency updates move to Renovate or a similar tool". What it did: weekly minor and patch
+  PRs for the three Cargo lockfiles, `gui/`'s npm and the pinned Actions, with a 7-day cooldown,
+  the TypeScript majors held for svelte-check; `rust-toolchain.toml` PRs that needed the
+  workflow lines added by hand. Options: (a) Renovate (the GitHub app; `renovate.json` with the
+  cargo, npm and github-actions managers, `minimumReleaseAge: "7 days"` for the cooldown, digest
+  pins with the version comment for the Actions, a regex manager that moves `rust-toolchain.toml`
+  and every workflow's `RUST_TOOLCHAIN` in one PR, groups as before, postcard and the TypeScript
+  majors held); (b) by hand: a T26 round every month or before a release (`cargo update` honouring
+  the cooldown, `npm outdated`, the Actions), with `cargo audit` and `npm audit` in CI catching
+  advisories in between; (c) the organization's tool, whatever it picks. Recommendation: (a), the
+  setup the organization is moving to, configured to keep what Dependabot did plus the toolchain
+  in one PR (which Dependabot could not); (b) until it is in place. Also to settle: whether
+  Dependabot's *security* updates and alerts (a repository setting, not the deleted file;
+  `docs/security-model.md` §4.7 says they are on) stay on; the API does not show it to a
+  non-admin token.
+
+## Tasks
+
+### T47. Phase 7: finish (GT8)
+
+Status: open (after T46; D34)
+
+- [ ] The Manual (`docs/gui/manual/<lang>.md`, `manual-screenshots.mjs`)
+- [ ] `sk`, `de`, `pl` (D29)
+- [ ] The Console sub-view on Devices (D34); the radio RSSI sparkline on the gateway card
+- [ ] Dashboard customisation (hidden props, property cards, titles; D33)
+- [ ] Open at login (the window opens at login; closing it quits, D30)
+- [ ] The About page's notices (`THIRD-PARTY-NOTICES.md`, written by `tools/notices.py` since
+      T38); the fonts and icons the shell brings added to its list
+- [ ] The release dry run (`release.yml` by `workflow_dispatch` on `main`); the signing
+      environment and its secrets (the maintainer's step, listed in `release.yml`'s header)
+
+**Done when.** A signed `.dmg`, an AppImage and a portable `.exe` come out of one dry run; the
+manual opens in every shipped language. Deferred: a phone dashboard, Rust-written rules in the
+app, `/mcp`.
+
+### T46. Phase 6: connect (GT7)
+
+Status: open (after T45)
+
+- [ ] The REST API (`crates/hub/src/api/`: the server and policy lifted from tower-bridge, the
+      `ROUTES` table, OpenAPI, `/metrics`; the server tests and the contract test over
+      `docs/rest-api.md`)
+- [ ] `docs/rest-api.md` and its row in `docs/README.md`; the API's additions to
+      `docs/security-model.md`
+- [ ] The Connect page (broker, REST API with the token, the Home Assistant generator, the
+      Node-RED probe and the bundled example flows under `gui/examples/node-red/`)
+- [ ] Settings Broker (embedded on the network with login and TLS; external), API, History
+      retention, the explorer size; "Reveal key" in the detail
+
+**Done when.** `curl` with the token reads a node's history over the LAN; a Node-RED on the same
+machine imports an example flow and shows events; `tower nodes list` works against the app's
+broker. Deferred: MQTT discovery, `/mcp` (D32).
+
+### T45. Phase 5: rules (GT6)
+
+Status: open (after T44)
+
+- [ ] `tower-rules`: the data, the engine, the semantics, their scripted and invariant tests;
+      the fuzz target and its row in `docs/fuzzing.md`
+- [ ] The runner in the hub (timers, `Tick`, notify through the Observer, the webhooks thread
+      with its limits, templates, `rules.json`, the `rule_log` table)
+- [ ] The Rules page: the list, `RuleForm` with its editors, the examples (`gui/examples/
+      rules.json`), "Test actions", Notifications, Recent
+- [ ] The built-in notifications (gateway lost or back, a node silent beyond 3 x its heartbeat,
+      a node joined while pairing) and the OS notification path (macOS inside the signed bundle)
+- [ ] `docs/rules.md` (the user-facing guide) and its row in `docs/README.md`
+
+**Done when.** The eleven base examples load against the simulated nodes; the hall light and the
+triple click work on real boards; a webhook reaches a test endpoint. Deferred: thresholds drawn
+in charts.
+
+### T44. Phase 4: the dashboard and the history (GT5)
+
+Status: open (after T43)
+
+- [ ] The history store (`crates/hub/src/store/`: schema, writes in batches, hourly, retention,
+      history ladder and gap rule, events, export CSV / XLSX; their tests)
+- [ ] `get_history`, `get_events`, `get_event_counts`, `get_data_range`, `export_csv`,
+      `export_xlsx`, `export-progress`
+- [ ] The Dashboard: `NodeCard` (header, body by content, sparkline, chart, maximize, drag),
+      `dashboard.json` with `dashboard-layout.svelte.ts`, the span control
+- [ ] The History page: the series picker, `PropertyChart`, the table, Events, export
+- [ ] The sidebar node lines with health; "N today" in `EventSummary`; "Load older" in the detail
+
+**Done when.** After a night of running, the dashboard shows every node's card with a chart and
+the History page exports a CSV of it. Deferred: property cards, pages, hidden props, °F.
+
+### T39. `node status` right after a reset says "not paired"
+
+Status: open (found 2026-12-10)
+
+**Why.** On a paired `radio_button` node (`0x5a64fba2` on the bench), `tower exec --reset "node
+status"` answers `addr 0x00000000, not paired`, while the same command without `--reset`
+answers `addr 0x5a64fba2, kind button (sleeping), gateway 0xde7726e7`, and the node keeps
+sending uplinks the gateway accepts. Both the installed `tower` and the T38 build give the same
+answer, so it is the firmware: the shell answers before the node has loaded its provisioning
+from EEPROM, which `exec --reset` (it sends right after the boot `Hello`) hits every time. A
+script or a HIL test that checks the pairing after a reset reads the wrong state.
+
+- [ ] Find where `node status` reads the provisioning and when the taf runtime loads it at boot
+- [ ] Load it before the console accepts commands, or answer "starting" until it is loaded
+- [ ] A HIL check: `exec --reset "node status"` on a paired node names its address
+
 ### T38. `gui/` in the workspace, CI and the one release line
 
 Status: in progress (2026-12-10); the build side is done (2026-12-11), what is left waits for the
 first release, which waits for an app worth exploring (D27)
 
 **Why.** The app's crate joins the host workspace, its front end needs Node in CI, and the GUI
-and the CLI release together under one tag (D23). The design: `docs/architecture.md`
-("Build and release").
+and the CLI release together under one tag (D23). The design was `docs/architecture.md`,
+"Build and release" (removed 2026-12-15, T48); what it built is in the workflows and the
+justfile.
 
 - [x] Root `Cargo.toml`: `[workspace.package] version` (1.2.0 until the first `v*` release
       bumps it to 1.3.0) inherited by `tower-cli` (and `tower-gui` when it exists); the release
       gate and AGENTS.md read it from there; the third-party crates two members share (anyhow,
       serde_json, tracing, tracing-subscriber, chrono, rumqttc, uuid, getrandom) and
       `tower-rules` as workspace dependencies (rusqlite, crossbeam-channel, parking_lot,
-      tempfile and `tower-hub` come with the hub, GT1); `[profile.release]` (D25), its effect
+      tempfile and `tower-hub` come with the hub, T40); `[profile.release]` (D25), its effect
       on the CLI measured; `unsafe_code = "deny"` on host, mqtt, rules. (`gui/src-tauri` joins
       `members` with the crate, item 4.) The `tower` binary went from 8.9 to 4.0 MB (macOS
       arm64; a clean release build 50 s instead of 34 s) and ran on the bench; `Cargo.lock`
@@ -43,12 +294,13 @@ and the CLI release together under one tag (D23). The design: `docs/architecture
       and `host-os` tests the host libraries (2026-12-11)
 - [x] CI: the `gui` job (setup-node pinned by SHA, the WebKit packages on ubuntu-22.04, npm
       check / test / test:ui in Chrome and WebKit / notices on Linux, the bundle, clippy and test
-      of `tower-gui` on all three), `audit` adds `npm audit`; Dependabot `npm`. The WebKit smoke
+      of `tower-gui` on all three), `audit` adds `npm audit`; Dependabot `npm` (gone with
+      Dependabot, ea3eab6). The WebKit smoke
       run passes locally too (2026-12-11; CI sees it at the next push)
 - [x] The npm project (`gui/package.json` with tower-bridge's versions, the Vite and Svelte
       configs, `preview.html`, `src/repo.test.ts`, a first `scripts/ui-smoke.ts`) and
       `gui/src-tauri` (`Cargo.toml`, `tauri.conf.json`, `capabilities/default.json`, icons;
-      no `Info.plist`: GD2 needs no `LSUIElement`), joined to `members`; a placeholder page
+      no `Info.plist`: D30 needs no `LSUIElement`), joined to `members`; a placeholder page
       that shows the version through the IPC. Tauri adds 248 crates to `Cargo.lock`, none of
       the existing ones moved (2026-12-11)
 - [x] `release.yml` replacing `release-cli.yml`: verify, checks, build-cli, build-gui, firmware,
@@ -71,23 +323,6 @@ and the CLI release together under one tag (D23). The design: `docs/architecture
       Node check (and `/build`'s `gui` part), `docs/README.md` (2026-12-11)
 - [ ] The maintainer: the `signing` environment with its secrets and variables (listed in the
       design), before the first `v*` tag (D27)
-
-### T36. Graphical interface
-
-Status: in progress (2026-12-08). The GUI's own tasks and decisions live in
-[gui/TASKS.md](gui/TASKS.md) (`GT` / `GD` items); this entry only points there. The
-monorepo-wide parts (the crate split, the workspace, CI and the release line) are T37 and T38.
-
-- [x] Survey of the current tools and the neighbouring projects (tower-bridge, HARDWARIO
-      Playground) (2026-12-08)
-- [x] What the previous generation's Node-RED flows did and what the GUI needs instead:
-      `docs/gui/node-red.md` (2026-12-09)
-- [x] D21: no bundled Node-RED; a core that works on its own, composable and hackable from
-      outside (2026-12-09)
-- [x] The design: `docs/architecture.md` (the crates, the service, the rules engine, the
-      store, the REST API, build and release) and `docs/gui/design.md` (the pages, the dashboard
-      generation, the IPC contract, the phases); D22 to D24 answered (2026-12-09)
-- [ ] T37 (done 2026-12-10), T38, then `gui/TASKS.md` GT1 to GT8
 
 ### T35. Every thermometer of a climate node on MQTT
 
@@ -153,6 +388,26 @@ groundwork stays:**
       `mosquitto_sub -t 'tower/nodes/+/state/temperature/+'` showing every
       thermometer. Then the CLI reinstalled and the boards reflashed: the installed `tower`
       and the boards as they were left are on the tag before T35 (0xbc0f)
+
+### T33. A board that was the gateway loses its node pairing
+
+Status: open (found 2026-11-10)
+
+**Why.** `radio_gateway` keeps its registry format marker at `NS_APP` local `0x00`, and a taf
+node keeps its provisioning (its gateway and key) at the same local. The gateway's boot stamps
+the marker over "another app's record" on purpose (`apps/radio_gateway.rs`), so a node board
+flashed with `radio_gateway` for an hour comes back as a node without its pairing. That cost
+the bench's r1 its pairing with the dongle on 2026-11-10 (it served as the gateway while the
+dongle was away). The registry buckets (`0x10..=0x15`) sit on the thermostat's records
+(`0x10`, `0x11`) in the same way.
+
+**What it takes.** Locals of its own for the gateway (the table of `NS_APP` locals in
+docs/firmware/taf.md gets its rows), or a namespace of its own; no migration (AGENTS.md,
+*Compatibility*): a gateway reflashed across the change reads an empty registry, and its nodes
+are added again (docs/cli/cli.md, *Moving a node key*).
+
+**Done when.** A Core Module flashed with `radio_gateway` and back with its node app is still
+paired, and the reverse (a gateway's registry survives an hour as a node).
 
 ### T32. Flash headroom of `radio_control`
 
@@ -294,10 +549,37 @@ the module).
 **Done when.** `radio_control` on the r2 leaves 4 KB of flash and 100 B above the RAM floor,
 with the strip's timing unchanged on the bench.
 
+### T31. The Climate, CO2 and Relay Modules: what the bench left open
+
+Status: open (needs a PPK2, a second-revision Climate Module, a person at the bench)
+
+T5, T6 and T29 are done on the console, over the radio and in the HIL group
+(docs/firmware/results/2026-11-10.md). Not checked:
+
+- [ ] **Currents** (a PPK2; with T4): the idle floor with each module fitted (datasheet sum:
+      about 2.5 µA for the Climate Module's parts, 30 µA at most for the CO2 Module's sleeping
+      UART bridge, 1 µA for each expander), the charge of a sampling round and of a CO2
+      measurement with its 5 s top-up, and whether the top-up can be shorter.
+- [ ] **The SHT30** of a second-revision Climate Module (`tower::sht30`: from the datasheet,
+      host-tested, never on hardware).
+- [ ] **The relay's contacts**: which one closes for `on` (the driver follows the legacy SDK's
+      `true`), and that every pulse moves them, with a meter; the pulse on a battery supply.
+- [ ] **Unplugging a module while the app runs**: the value leaves the reports (`taf::forget`),
+      the module is found again when it comes back (the CO2 Module after a full charge).
+- [ ] **A baseline correction of the LP8**: asked for after 8 days of uptime.
+- [ ] **T3 with the Dongle and a strip**: `hil/tests/listening.rs` on `us915` (the harness
+      cannot take an r1 as the gateway), and `radio_control` on the hop schedule with a real
+      LED strip running an effect (the strip task rendered throughout the bench runs, with no
+      strip attached: its refill interrupt and the beacon windows were not seen together).
+- [ ] **The LP8's state across a reset**: it is kept in RAM, so a reboot starts the sensor's
+      filter over (as the legacy SDK did). Keeping it in EEPROM would cost a 23-byte record per
+      measurement; once a day, or before a planned reboot, would do.
+
 ### T26. Every component at its latest production version
 
-Status: waiting: the 2026-12-11 round done but for the yanked serde (Dependabot's, below); from
-the first round, the bench and the release dry run still wait
+Status: waiting: the 2026-12-11 round done but for the yanked serde (below); from the first
+round, the bench and the release dry run still wait. Dependabot is gone (the maintainer,
+ea3eab6, 2026-12-12): until D28 names its successor, the rounds are by hand
 
 **The 2026-12-11 round.** Seven Dependabot PRs open, five red (#12, #20, #21, #22, #24 failing;
 #23, #25, #26 green). The maintainer's answers, 2026-12-11:
@@ -305,20 +587,24 @@ the first round, the bench and the release dry run still wait
 - [x] sha2 0.11.1 -> 0.11.3 on `main` in the host and firmware lockfiles (the fuzz one has no
       sha2), postcard held: only sha2's version and checksum moved; postcard, postcard-schema,
       postcard-derive and serde untouched, so the schema tags did not move; `just notices`
-- [x] postcard 1.2.0 (#20, #21, #22 for the fuzz harness) stays visible: no Dependabot ignore,
-      the PRs stay open; the maintainer revisits the RAM and flash limits soon
+      (ece5182)
+- [x] postcard 1.2.0 (#22 for the fuzz harness; #20 and #21, which Dependabot replaced after the
+      sha2 bump by #27 (firmware) and #28 (host), postcard alone) stays visible: no Dependabot
+      ignore, the PRs stay open; the maintainer revisits the RAM and flash limits soon
 - [x] TypeScript 7 (#24): `svelte-check` 4.7.9, the newest, accepts TypeScript `^5.0.0 ||
       ^6.0.0` only, so `npm ci` fails (ERESOLVE). `.github/dependabot.yml` ignores TypeScript's
       majors in `/gui` until a svelte-check release accepts 7; #24 closed with the reason
+      (7a441ea)
 - [x] Rust 1.100.1 (#12): `rust-toolchain.toml`, `RUST_TOOLCHAIN` in the four workflows (ci,
       release, fuzz, mutants), `rust-version` in both workspaces, the docs that name the version
       (`trim-paths` is still unstable on 1.100.1). New lints: clippy's `duplicated_attributes`
       on a repeated `#[error]` argument (`tower-flasher`, now a named one) and
       `needless_range_loop` in `tower-hmi`'s `draw_turned` and the WS2812 driver's half fill;
       cargo's new `unused_workspace_dependencies` on `tower-rules` (no member uses it yet: the
-      entry goes, and comes back with `tower-hub`, GT1). Firmware on 1.100.1 against 1.99.1,
+      entry goes, and comes back with `tower-hub`, T40). Firmware on 1.100.1 against 1.99.1,
       same tree: RAM unchanged, flash 8 to 112 B smaller on the r2 (`radio_control` 3376 B free,
-      `radio_thermostat` 5168 B), -20 to +80 B on the r1
+      `radio_thermostat` 5168 B), -20 to +80 B on the r1 (33062e4; CI green on it, every job;
+      Dependabot closed #12)
 - [x] Node 26 (#26, `@types/node` 26), looked at and not taken: Node 24 ("Krypton") is still a
       supported LTS line (to 2028-04), 26 ("Lithium") the active one; nothing in the app's tree
       needs 26 (vitest accepts 24 or 26, Vite 22.12 or later), and `@types/node` follows the floor
@@ -330,8 +616,13 @@ the first round, the bench and the release dry run still wait
       Module on `radio_button`, both built on 1.100.1 with sha2 0.11.3; OTA pairing in 4.5 s, one
       SAS on both ends, a queued `set` delivered on the node's next uplink. Pass
 - [ ] serde 1.0.229, in all three lockfiles, was yanked; 1.0.230 (2026-12-08) is inside the
-      cooldown until 2026-12-15, 1.0.228 the newest older one. `cargo audit` only warns. Wait
-      for Dependabot to offer 1.0.230 (the maintainer, 2026-12-11), then take it in all three
+      cooldown until 2026-12-15, 1.0.228 the newest older one. `cargo audit` only warns. The
+      maintainer chose to wait for Dependabot to offer 1.0.230 (2026-12-11); with Dependabot
+      gone, take it by hand in all three after 2026-12-15 (the schema tags must not move:
+      serde is under postcard's derive)
+- [x] Dependabot removed by the maintainer (ea3eab6, 2026-12-12; the organization turns it off):
+      GitHub closed its open PRs the same day (#22, #25, #27, #28, #29); postcard 1.2.0 stays on
+      the "Not taken" list below. Its successor is D28
 
 **The 2026-12-07 round.** `cargo audit` failed on `main` (new advisories since the last green
 run, 2026-11-14) and every Dependabot cargo PR (#16, #17, #18) was red: each moves one lockfile
@@ -371,8 +662,8 @@ flash by 648 B.
       on it; the PRs stay open for postcard alone
 
 **Why.** What the repository pins should be the newest stable release of each thing. Dependabot
-proposes the weekly minor and patch bumps of the three lockfiles and the Actions, but a major
-needs its callers changed, a toolchain bump needs the workflow lines, and some pins it does not
+proposed the weekly minor and patch bumps of the three lockfiles and the Actions until 2026-12-12
+(D28 decides what does it now), but a major needs its callers changed, a toolchain bump needs the workflow lines, and some pins it does not
 see at all. One of them is known to matter: the first embassy-stm32 after 0.6.0 carries the
 unified flash driver (T24), with API changes and our EEPROM workaround to drop.
 
@@ -436,74 +727,6 @@ old), install-action v2.90.3, action-gh-release v3.0.4. To honour the cooldown i
 
 **Done when.** Every pin is at its newest stable release or listed here with the reason it is
 not, the gates and the bench pass, and the release dry run is green on that commit.
-
-## Decisions
-
-(None.)
-
-## Tasks
-
-### T39. `node status` right after a reset says "not paired"
-
-Status: open (found 2026-12-10)
-
-**Why.** On a paired `radio_button` node (`0x5a64fba2` on the bench), `tower exec --reset "node
-status"` answers `addr 0x00000000, not paired`, while the same command without `--reset`
-answers `addr 0x5a64fba2, kind button (sleeping), gateway 0xde7726e7`, and the node keeps
-sending uplinks the gateway accepts. Both the installed `tower` and the T38 build give the same
-answer, so it is the firmware: the shell answers before the node has loaded its provisioning
-from EEPROM, which `exec --reset` (it sends right after the boot `Hello`) hits every time. A
-script or a HIL test that checks the pairing after a reset reads the wrong state.
-
-- [ ] Find where `node status` reads the provisioning and when the taf runtime loads it at boot
-- [ ] Load it before the console accepts commands, or answer "starting" until it is loaded
-- [ ] A HIL check: `exec --reset "node status"` on a paired node names its address
-
-### T33. A board that was the gateway loses its node pairing
-
-Status: open (found 2026-11-10)
-
-**Why.** `radio_gateway` keeps its registry format marker at `NS_APP` local `0x00`, and a taf
-node keeps its provisioning (its gateway and key) at the same local. The gateway's boot stamps
-the marker over "another app's record" on purpose (`apps/radio_gateway.rs`), so a node board
-flashed with `radio_gateway` for an hour comes back as a node without its pairing. That cost
-the bench's r1 its pairing with the dongle on 2026-11-10 (it served as the gateway while the
-dongle was away). The registry buckets (`0x10..=0x15`) sit on the thermostat's records
-(`0x10`, `0x11`) in the same way.
-
-**What it takes.** Locals of its own for the gateway (the table of `NS_APP` locals in
-docs/firmware/taf.md gets its rows), or a namespace of its own; no migration (AGENTS.md,
-*Compatibility*): a gateway reflashed across the change reads an empty registry, and its nodes
-are added again (docs/cli/cli.md, *Moving a node key*).
-
-**Done when.** A Core Module flashed with `radio_gateway` and back with its node app is still
-paired, and the reverse (a gateway's registry survives an hour as a node).
-
-### T31. The Climate, CO2 and Relay Modules: what the bench left open
-
-Status: open (needs a PPK2, a second-revision Climate Module, a person at the bench)
-
-T5, T6 and T29 are done on the console, over the radio and in the HIL group
-(docs/firmware/results/2026-11-10.md). Not checked:
-
-- [ ] **Currents** (a PPK2; with T4): the idle floor with each module fitted (datasheet sum:
-      about 2.5 µA for the Climate Module's parts, 30 µA at most for the CO2 Module's sleeping
-      UART bridge, 1 µA for each expander), the charge of a sampling round and of a CO2
-      measurement with its 5 s top-up, and whether the top-up can be shorter.
-- [ ] **The SHT30** of a second-revision Climate Module (`tower::sht30`: from the datasheet,
-      host-tested, never on hardware).
-- [ ] **The relay's contacts**: which one closes for `on` (the driver follows the legacy SDK's
-      `true`), and that every pulse moves them, with a meter; the pulse on a battery supply.
-- [ ] **Unplugging a module while the app runs**: the value leaves the reports (`taf::forget`),
-      the module is found again when it comes back (the CO2 Module after a full charge).
-- [ ] **A baseline correction of the LP8**: asked for after 8 days of uptime.
-- [ ] **T3 with the Dongle and a strip**: `hil/tests/listening.rs` on `us915` (the harness
-      cannot take an r1 as the gateway), and `radio_control` on the hop schedule with a real
-      LED strip running an effect (the strip task rendered throughout the bench runs, with no
-      strip attached: its refill interrupt and the beacon windows were not seen together).
-- [ ] **The LP8's state across a reset**: it is kept in RAM, so a reboot starts the sensor's
-      filter over (as the legacy SDK did). Keeping it in EEPROM would cost a 23-byte record per
-      measurement; once a day, or before a planned reboot, would do.
 
 ### T22. The LCD thermostat: what the bench left open
 
@@ -824,15 +1047,40 @@ lists the measured power per app, and a soak of a day or more on batteries passe
 
 ## Decided
 
+- **D33. Dashboard cards per node or per property (GD5).** Options: (a) one card per node in
+  phase 4 (pairing creates it; every kind works without configuration), property cards (several
+  nodes in one chart) added by the user in phase 7; (b) per property only (the user composes
+  every card). (a) (the maintainer): the stored model has both card kinds from the start.
+  2026-12-10.
+- **D32. `/mcp` (GD4).** Options: (a) after phase 7, once the REST surface has settled
+  (tower-bridge's `mcp.rs` and `stdio.rs` lift in a day); (b) with phase 6; (c) never. (a) (the
+  maintainer). 2026-12-10.
+- **D31. Where rules and the dashboard layout live (GD3).** Options: (a) JSON files next to
+  `settings.json` (`rules.json`, `dashboard.json`; atomic saves, 0600; hackable with an editor
+  and git; readable by a headless runner; the REST API writes the same file); (b) a `documents`
+  table in `history.db` (one file, atomic with the log, but a DB browser to edit). (a) (the
+  maintainer): the database keeps measured data and the log only. 2026-12-10.
+- **D30. What closing the window does (GD2).** Options: (a) window first with a tray: closing the
+  window keeps the gateway, the rules and the history running behind a tray icon; (b) the
+  window is the app: closing it quits, on every OS; (c) tray first, as tower-bridge (the window
+  opened from the tray menu, a Dock icon on macOS only while it is open). (b) (the maintainer):
+  one behaviour on every OS, and no dependence on a tray, which stock GNOME shows only with an
+  extension. No tray icon at all; Cmd+Q / Ctrl+Q quit too; a second launch focuses the window;
+  "Open at login" stays. While the app is closed nothing runs (no gateway, rules, history or
+  API); unattended automation is the headless hub of the root's D26. 2026-12-10.
+- **D29. Languages (GD1).** Options: (a) `en` + `cs` now; `sk`, `de`, `pl` (tower-bridge's set)
+  at the first public release, once the strings have stopped moving; (b) five from the start. (a)
+  (the maintainer): Czech is the maintainer's language and Playground's second; every new
+  string costs five translations while the UI still moves. 2026-12-10.
 - **D27. When the first `v*` release (TOWER Playground with the CLI, T38).** The maintainer:
   no new version is published until the app has something to click and explore, for example
-  working with devices (`gui/TASKS.md` GT2 and on); until then no `v*` tag, the workspace
+  working with devices (T41 and on); until then no `v*` tag, the workspace
   version stays 1.2.0 and `release.yml` runs only as a dry run. 2026-12-11.
 - **D26. `tower gateway --service` running the full hub (store, rules, API) headless, for a
   Raspberry Pi (T36).** Options: (a) later, once the hub is proven in the GUI (the Pi scenario
   already works: `tower gateway` with its broker on the Pi, the GUI attached remotely); (b) now,
   in T37, which keeps the CLI's build small no longer. (a) (the maintainer): it is also the
-  path for unattended automation, since closing the app stops its rules (GD2). 2026-12-10.
+  path for unattended automation, since closing the app stops its rules (D30). 2026-12-10.
 - **D25. `[profile.release]` at the workspace root (T38).** Options: (a) `lto = true`,
   `codegen-units = 1`, `strip = true`, `opt-level = "s"` for every host binary (tower-bridge's
   profile; a smaller CLI too; slower release builds, CI's dev builds unaffected); (b) a named
@@ -943,13 +1191,36 @@ lists the measured power per app, and a soak of a day or more on batteries passe
 
 (Highest number first; one line each.)
 
+- **T48. One task list; the standalone GUI plan retired**: the GUI's work now comes as tasks
+  from Hynek, so the plan written before the GUI code no longer leads it. `docs/architecture.md`
+  removed (the maintainer keeps a copy outside the repository; the signing secrets it listed moved
+  into `release.yml`'s header); `gui/TASKS.md` merged here, as little planning is expected for the
+  GUI: GT1 to GT8 are T40 to T47, GD1 to GD6 are D29 to D34, each keeping its old number in its
+  title, as tools outside the repository cite them; every reference updated (AGENTS.md files,
+  READMEs, docs, code comments). `docs/gui/design.md` stays. 2026-12-15 (the commit with this
+  entry).
+
+- **T40. The service skeleton (GT1)** (`crates/hub`, `tower-hub`): the data folder's lock and
+  `settings.json`; `topics::classify_published` in `tower-mqtt`, held against the MQTT API
+  page's topic table by the contract test; a `Device` seam under `tower_mqtt::Gateway`
+  (`Gateway::start_on`, `broker_addr`, the broker identity's password) and the simulated dongle
+  (`simulate::FakeDongle`, one node per standard kind, `Pace::DEMO` / `FAST`); the service
+  (`Service::start` / `rpc` / `save_settings` / `shutdown`, the hub thread as the state's one
+  writer, the `Observer` and `Silent`), the supervisor of the local gateway (Searching, Refused,
+  Busy, Lost with their retry rules; no restart, as a started gateway cannot be stopped, so its
+  settings apply at the next start), the MQTT link reading `{prefix}#`, RPC over `gateway/cmd`.
+  The end-to-end test runs the simulated network in a temporary data folder in about 2 s. The
+  MQTT message ring moved to T42 (the maintainer). `just check` green (1118 tests). Not yet run
+  on a real dongle: T41's bench. Done 2026-12-14 (67f5550, a94858e, def5748, 2cec43d, and the
+  docs commit after them).
+
 - **T37. The host bridge as libraries** (`crates/host`, `crates/mqtt`, `crates/rules`): the CLI
   was a binary only, so the console's host side (`port`, `session`, `mgmt`, `term`, and a new
   `paths` for the data folder `com.hardwario.tower`, where the shell history moved) became
   `tower-host`, and the bridge (engine, threads, embedded broker and TLS front end, topics and
   payloads, cable pairing, RPC client) `tower-mqtt`, with `Gateway::start` and a typed `Refusal`
   in place of `gateway::run`; `tower-rules` is a skeleton (the rule data, the engine's
-  plumbing, the `Rule` trait; data rules act from GT6). The libraries never print: their
+  plumbing, the `Rule` trait; data rules act from T45). The libraries never print: their
   notices are tracing events the CLI writes as the old `[tower]` lines, in the old order (the
   design's `Started.notes` would have reordered them). The CLI's output, exit codes,
   `tests/cli.rs` and TUI snapshots are unchanged; the MQTT contract test runs in `tower-mqtt`;
