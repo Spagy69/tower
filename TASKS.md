@@ -19,6 +19,25 @@ Task status: `open`, `in progress`, `waiting (Dn)` (blocked on a decision), `don
 
 ## In progress
 
+### T49. VOC Tag: the SGP30 driver
+
+Status: in progress (2026-12-16). The Sensirion SGP30 (I2C `0x58`) has no driver yet: eCO2 and
+TVOC once a second, the baseline read and written, a CRC on every word. The codec goes to
+`crates/modules` (host-tested), the bus traffic to `tower::sgp30`, the timing to the caller, as
+with the SHT30. Written from the datasheet (v1.0, May 2020); the hardware comes later.
+
+- [ ] `tower_modules::sgp30`: the commands and the air quality answer (each word's CRC, the
+      datasheet's ranges), tests
+- [ ] The baseline (read as CO2eq, TVOC; written as TVOC, CO2eq) and the feature set, tests
+- [ ] `tower::sgp30`: the part driver over `embedded_hal::i2c::I2c`, no waiting inside
+- [ ] `examples/voc_tag.rs`: init, a `Ticker` of 1 s, eCO2 and TVOC logged, the 15 s warm-up
+      marked, the baseline logged hourly; `i2cscan` names `0x58`
+- [ ] `docs/firmware/modules.md`, `docs/firmware/sdk.md`
+- [ ] Tried on a VOC Tag
+
+**Done when.** `voc_tag` logs live eCO2 and TVOC on a Core Module with a VOC Tag. Out of scope:
+keeping the baseline in EEPROM across resets, the humidity compensation.
+
 ### T43. Phase 3: firmware (GT4)
 
 Status: in progress (2026-12-14), the Devices page first (flash and pair by cable from the app,
