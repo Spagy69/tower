@@ -39,6 +39,8 @@
 //!   part drivers [`sht20`], [`sht30`], [`opt3001`] and [`mpl3115a2`].
 //! - [`co2_module`]: the TOWER CO2 Module (a Senseair LP8 behind the [`sc16is740`] UART bridge).
 //! - [`relay_module`]: the TOWER Relay Module (a latching relay on an I/O expander).
+//! - [`sgp30`]: the VOC Tag's SGP30 (eCO2, TVOC and the baseline), a part driver whose
+//!   timing is the caller's.
 
 #![no_std]
 
@@ -63,6 +65,7 @@ pub mod power_module;
 pub mod radio;
 pub mod relay_module;
 pub mod sc16is740;
+pub mod sgp30;
 pub mod shell;
 pub mod sht20;
 pub mod sht30;

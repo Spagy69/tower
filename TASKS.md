@@ -29,7 +29,7 @@ with the SHT30. Written from the datasheet (v1.0, May 2020); the hardware comes 
 - [x] `tower_modules::sgp30`: the commands and the air quality answer (each word's CRC, the
       datasheet's ranges), tests
 - [x] The baseline (read as CO2eq, TVOC; written as TVOC, CO2eq) and the feature set, tests
-- [ ] `tower::sgp30`: the part driver over `embedded_hal::i2c::I2c`, no waiting inside
+- [x] `tower::sgp30`: the part driver over `embedded_hal::i2c::I2c`, no waiting inside
 - [ ] `examples/voc_tag.rs`: init, a `Ticker` of 1 s, eCO2 and TVOC logged, the 15 s warm-up
       marked, the baseline logged hourly; `i2cscan` names `0x58`
 - [ ] `docs/firmware/modules.md`, `docs/firmware/sdk.md`
