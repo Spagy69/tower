@@ -69,6 +69,7 @@ The library (`src/lib.rs`) exposes these reusable blocks:
 | `src/power_module.rs` | The Power Module's relay (P0) |
 | `src/climate_module.rs`, `src/co2_module.rs`, `src/relay_module.rs` | The Climate Module (humidity, illuminance, pressure), the CO2 Module (a Senseair LP8, powered per measurement) and the Relay Module (a latching relay pulsed through an I/O expander): everything off or asleep between uses, none of them has to be fitted; see [`docs/firmware/modules.md`](modules.md) |
 | `src/sht20.rs`, `src/sht30.rs`, `src/opt3001.rs`, `src/mpl3115a2.rs`, `src/sc16is740.rs` | The parts under those modules, each HAL-independent over `embedded_hal::i2c::I2c`: humidity sensors, the light sensor, the barometer, the I2C UART bridge; their arithmetic and frames are host-tested in [`tower-modules`](../../crates/modules) |
+| `src/sgp30.rs` | The VOC Tag's SGP30 (eCO2, TVOC and the baseline), HAL-independent over `embedded_hal::i2c::I2c`; the caller does the waiting, the codec is host-tested in [`tower-modules`](../../crates/modules); see [`docs/firmware/modules.md`](modules.md) |
 | `src/strip_player.rs` | The LED strip player shared by `led_strip` and `radio_control`: the effects, their settings, the `strip` shell commands |
 | `src/power.rs` | Notes on the SDK's low-power (STOP) policy; the USB-presence gating itself lives in `console::manager` (see [`docs/firmware/console.md`](console.md)) |
 | `src/storage.rs` | Non-volatile storage in the data EEPROM: a raw byte area (`read`/`write` at offset) and a key-value store (`Kv`); values are raw scalars or postcard structs, CRC-framed, updated in place |
@@ -193,6 +194,7 @@ Flashable programs come in two kinds:
 | `pir` | `pir`: motion events from the PIR Module, logged and flashed on the LED; a click steps the sensitivity |
 | `pir_signal` | `pir`: the detector's raw signal (band-pass peaks every 0.5 s, or low pass, temperature) for choosing a threshold |
 | `storage` | `storage`: a key-value store in EEPROM (a raw boot counter + a postcard settings struct), surviving reset |
+| `voc_tag` | `sgp30` + `storage`: the VOC Tag's eCO2 and TVOC every second, its baseline kept in EEPROM (not tried on hardware yet) |
 | `i2cscan` | Probe the I2C2 bus and log responding addresses, with the TOWER part each one usually is (diagnostic) |
 | `lowpower` | Measure the SDK's STOP-mode idle floor: VBUS-gated STOP, parked forever; flash over SWD + measure VDD (probe detached) |
 | `watchdog` | The independent watchdog (IWDG): periodic pet, and a deliberate stall to show the reset |

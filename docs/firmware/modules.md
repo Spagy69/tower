@@ -1,14 +1,15 @@
-# The Climate, CO2 and Relay Modules
+# The Climate, CO2 and Relay Modules and the VOC Tag
 
-Three TOWER modules that live on the board's I2C bus and need no pin of their own:
+Three TOWER modules and a tag that live on the board's I2C bus and need no pin of their own:
 
 | Module | What it is | Driver | In the app |
 |--------|------------|--------|------------|
 | **Climate Module** | Humidity, illuminance, pressure (and a thermometer) | `tower::climate_module` | `radio_climate` |
 | **CO2 Module** | A Senseair LP8 NDIR sensor with its own energy reservoir | `tower::co2_module` | `radio_climate` |
 | **Relay Module** | A latching (bistable) relay, one changeover contact | `tower::relay_module` | `radio_control` |
+| **VOC Tag** | A Sensirion SGP30: eCO2 and TVOC, air quality | `tower::sgp30` | `examples/voc_tag` only |
 
-Two rules hold for all three:
+Two rules hold for the three modules (the VOC Tag keeps neither, see [its section](#voc-tag-towersgp30)):
 
 - **Nothing has to be fitted.** Every driver starts with a `probe` that says whether its module
   answers; the apps look for a missing module again and again (cheaply: a few addresses that do
@@ -33,6 +34,7 @@ The arithmetic, the frames and the pin patterns are in the hardware-free crate
 | CO2 | TCA9534A, the power switches and RDY | `0x38` | `tower::tca9534a` | |
 | CO2 | SC16IS740, UART to the LP8 | `0x4D` | `tower::sc16is740` | 9600 baud, 8N2 |
 | Relay | TCA9534A, the H-bridge and two LEDs | `0x3B` (`0x3F`; a TCA9534 at `0x23`, `0x27`) | `tower::tca9534a` | All four are probed |
+| VOC Tag | SGP30, eCO2 and TVOC | `0x58` | `tower::sgp30` | Not on the bench yet |
 
 The part drivers are generic over `embedded_hal::i2c::I2c`, like `tmp112` and `lis2dh12`. The
 module drivers take the board's shared [`I2cBus`](sdk.md) and do each burst of transfers through
@@ -187,6 +189,68 @@ if let Some(mut relay) = RelayModule::probe(bus).await {
   costs more than the rest of a battery node.
 - **Two pulses are at least 300 ms apart**, so the capacitor recharges.
 
+## VOC Tag (`tower::sgp30`)
+
+The SGP30 is a metal-oxide gas sensor on a hot plate. It reports equivalent CO2 (eCO2, ppm) and
+total volatile organic compounds (TVOC, ppb), both derived from its ethanol and hydrogen signals
+and corrected by a baseline it learns. Unlike the modules above it does not rest between
+readings: `iaq_init` puts it into measurement mode, and it stays there until it loses its power.
+`tower::sgp30` is a part driver; no app uses it yet, `examples/voc_tag` shows how.
+
+```rust
+let bus = I2cBus::share(b.tmp112.release());
+// Each operation is a command, a wait the caller sleeps through, and a read.
+bus.raw(|b| Sgp30::new(b).init());          // once after power-up, then sgp30::INIT_MS
+let mut ticker = Ticker::every(Duration::from_secs(1));
+loop {
+    ticker.next().await;
+    bus.raw(|b| Sgp30::new(b).trigger());   // then sgp30::MEASURE_MS (and rest the bus)
+    let air = bus.raw(|b| Sgp30::new(b).read());  // Ok(Air { co2eq_ppm, tvoc_ppb })
+}
+```
+
+The driver never waits: each command has its longest duration as a constant, the caller sleeps
+it out, and a read that comes too early is a NACK (`Error::Bus`) to try again 10 ms later, as
+with the SHT20.
+
+| Command | Answer | Wait (datasheet maximum) |
+|---------|--------|--------------------------|
+| `init` (`iaq_init`) | none | `INIT_MS`, 10 ms |
+| `trigger`, then `read` (`measure_iaq`) | eCO2, TVOC | `MEASURE_MS`, 12 ms |
+| `request_baseline`, then `read_baseline` | the baseline | `BASELINE_MS`, 10 ms |
+| `set_baseline` | none | `BASELINE_MS`, 10 ms |
+| `request_feature_set`, then `read_feature_set` | the feature set | `FEATURE_SET_MS`, 10 ms |
+
+Choices worth knowing:
+
+- **Once a second, at a regular interval.** The part's baseline compensation counts on it, so
+  `voc_tag` measures on a `Ticker`: the next measurement does not move by the 12 ms of this one.
+- **The first 15 s after `iaq_init` read a fixed 400 ppm and 0 ppb.** `voc_tag` logs them marked
+  `(warming up)`. A second `iaq_init` starts the algorithm over, so it is sent once after
+  power-up, and again only when the part stops answering (three times in a row in `voc_tag`:
+  it has most likely lost its power).
+- **Every word of an answer has its own CRC**, and one bad CRC refuses the whole answer. A
+  reading outside the datasheet's ranges (eCO2 400 to 60000 ppm, TVOC up to 60000 ppb) is
+  refused too (`Invalid::Unexpected`), and so is a feature set whose product type is not the
+  SGP30's: that is how `voc_tag` tells the part from another one at `0x58`.
+- **The baseline is lost with the part's power**, and the part needs about 12 hours to learn it
+  again. The driver only reads and writes it; where to keep it is the app's choice. `voc_tag`
+  keeps it in EEPROM (`NS_APP`, local `0x20`, 4 B): written back to the part after `iaq_init`,
+  saved once an hour, and with none to restore not before 12 h, as Sensirion asks (a younger
+  one is not learnt yet). The part answers CO2eq then TVOC but takes TVOC then CO2eq: `Baseline`
+  has named fields, and the codec swaps the words.
+- **The baseline's age is not checked.** Sensirion drops a saved baseline older than a week, but
+  the Core Module has no wall clock (its RTC starts at zero on every boot), so a board powered
+  off for longer restores a stale one. An app with real time keeps the time of saving with the
+  baseline.
+- **The power.** The hot plate draws 48.8 mA in measurement mode by the datasheet, all the time
+  from `iaq_init` on; the part sleeps (2 µA) only after a power-up or a soft reset, before its
+  first `iaq_init`. A VOC Tag measuring air quality is a powered node's sensor, not a battery
+  one's.
+- **Not used**: the humidity compensation (`set_absolute_humidity`, which needs a hygrometer
+  next to the part), the raw signals, the self-test, the serial number and the soft reset (a
+  general call, which every part on the bus would take).
+
 ## In the apps
 
 **`radio_climate`** reads the Climate Module in the runtime's sampling round (every
@@ -245,3 +309,5 @@ is [results/2026-11-10.md](results/2026-11-10.md).
 - **The relay's contacts**: the expander takes every write of a switch, but nobody was at the
   bench to hear the relay or to measure which contact closes for "on".
 - **An automatic baseline correction**: it comes after 8 days of uptime.
+- **The VOC Tag** (T49): written from the SGP30's datasheet (version 1.0, May 2020) and
+  host-tested, never on hardware; nor is `voc_tag`'s baseline in EEPROM.

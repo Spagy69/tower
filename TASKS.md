@@ -33,7 +33,7 @@ with the SHT30. Written from the datasheet (v1.0, May 2020); the hardware comes 
 - [x] `examples/voc_tag.rs`: init, a `Ticker` of 1 s, eCO2 and TVOC logged, the 15 s warm-up
       marked; the baseline kept in EEPROM (restored after init, saved hourly, the first after
       12 h), as the maintainer asked (2026-12-16); `i2cscan` names `0x58`
-- [ ] `docs/firmware/modules.md`, `docs/firmware/sdk.md`
+- [x] `docs/firmware/modules.md`, `docs/firmware/sdk.md`
 - [ ] Tried on a VOC Tag
 
 **Done when.** `voc_tag` logs live eCO2 and TVOC on a Core Module with a VOC Tag. Out of scope:
