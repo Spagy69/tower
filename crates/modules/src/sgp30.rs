@@ -1,4 +1,4 @@
-//! Sensirion SGP30 (the VOC Tag): its commands and the answer to an air quality measurement.
+//! Sensirion SGP30 (the VOC Tag): its commands, the answers to them and the baseline.
 //!
 //! Written from the datasheet (version 1.0, May 2020). A command is two bytes, MSB first; an
 //! answer is 16-bit words, MSB first, each followed by its own CRC-8 (the SHT30's: polynomial
@@ -56,6 +56,55 @@ pub fn decode_air(answer: &[u8; 6]) -> Result<Air, Invalid> {
     }
     Ok(Air { co2eq_ppm, tvoc_ppb })
 }
+
+/// The baseline of the part's compensation algorithm, what it has learnt of clean air. Read it
+/// with `GET_BASELINE`, keep it, and after a power-up or reset restore it with `SET_BASELINE`
+/// (after `IAQ_INIT`), so the part does not learn again from nothing. Named fields, as the part
+/// sends the two words in one order and takes them in the other.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Baseline {
+    /// The CO2eq signal's baseline (a raw value of the part, not ppm).
+    pub co2eq: u16,
+    /// The TVOC signal's baseline (a raw value of the part, not ppb).
+    pub tvoc: u16,
+}
+
+/// The answer to `GET_BASELINE`: `[CO2eq msb, CO2eq lsb, CRC, TVOC msb, TVOC lsb, CRC]`.
+pub fn decode_baseline(answer: &[u8; 6]) -> Result<Baseline, Invalid> {
+    Ok(Baseline {
+        co2eq: word(answer[0], answer[1], answer[2])?,
+        tvoc: word(answer[3], answer[4], answer[5])?,
+    })
+}
+
+/// `SET_BASELINE` with its parameters: `[command, TVOC msb, TVOC lsb, CRC, CO2eq msb, CO2eq lsb,
+/// CRC]`. TVOC comes first here, the other order than `GET_BASELINE`'s answer.
+pub fn encode_set_baseline(baseline: Baseline) -> [u8; 8] {
+    let (t, c) = (baseline.tvoc.to_be_bytes(), baseline.co2eq.to_be_bytes());
+    [
+        SET_BASELINE[0],
+        SET_BASELINE[1],
+        t[0],
+        t[1],
+        crc8(&t, 0xFF),
+        c[0],
+        c[1],
+        crc8(&c, 0xFF),
+    ]
+}
+
+/// The answer to `GET_FEATURE_SET`: the feature set number, once its product type (the top four
+/// bits) says SGP30. Another part answering at the address is `Invalid::Unexpected`.
+pub fn decode_feature_set(answer: &[u8; 3]) -> Result<u16, Invalid> {
+    let set = word(answer[0], answer[1], answer[2])?;
+    if set >> 12 != SGP30_PRODUCT_TYPE {
+        return Err(Invalid::Unexpected);
+    }
+    Ok(set)
+}
+
+/// The product type of an SGP30 in its feature set (the datasheet's table 9).
+const SGP30_PRODUCT_TYPE: u16 = 0;
 
 /// One word of an answer, once its CRC matches.
 fn word(msb: u8, lsb: u8, crc: u8) -> Result<u16, Invalid> {
@@ -117,5 +166,64 @@ mod tests {
         assert_eq!(decode_air(&answer(400, 60001)), Err(Invalid::Unexpected));
         assert_eq!(decode_air(&answer(400, 0)), Ok(air(400, 0)));
         assert_eq!(decode_air(&answer(60000, 60000)), Ok(air(60000, 60000)));
+    }
+
+    /// The part answers CO2eq first but takes TVOC first: the set command swaps the words.
+    #[test]
+    fn baseline_words_are_swapped_on_set() {
+        let set = encode_set_baseline(Baseline {
+            co2eq: 0x1234,
+            tvoc: 0xABCD,
+        });
+        assert_eq!(set[..2], SET_BASELINE);
+        assert_eq!(set[2..4], [0xAB, 0xCD], "TVOC first");
+        assert_eq!(set[5..7], [0x12, 0x34], "CO2eq second");
+    }
+
+    /// A baseline read and written back unchanged: the set command carries the get answer's
+    /// two words, each with its CRC, in the other order.
+    #[test]
+    fn baseline_round_trip() {
+        let got = answer(0x8F2A, 0x9D17);
+        let baseline = decode_baseline(&got).unwrap();
+        assert_eq!(
+            baseline,
+            Baseline {
+                co2eq: 0x8F2A,
+                tvoc: 0x9D17
+            }
+        );
+        let set = encode_set_baseline(baseline);
+        assert_eq!(set[2..5], got[3..6], "TVOC and its CRC");
+        assert_eq!(set[5..8], got[0..3], "CO2eq and its CRC");
+    }
+
+    #[test]
+    fn baseline_checks_both_crcs() {
+        for byte in 0..6 {
+            let mut a = answer(0x8F2A, 0x9D17);
+            a[byte] ^= 0x01;
+            assert_eq!(
+                decode_baseline(&a),
+                Err(Invalid::Crc),
+                "bit flipped in byte {byte}"
+            );
+        }
+    }
+
+    fn feature_set(word: u16) -> [u8; 3] {
+        let w = word.to_be_bytes();
+        [w[0], w[1], crc8(&w, 0xFF)]
+    }
+
+    /// The top four bits are the product type, 0 for an SGP30 (the datasheet's table 9); the
+    /// rest is the version, 0x0022 on the parts the datasheet describes.
+    #[test]
+    fn feature_set_of_an_sgp30() {
+        assert_eq!(decode_feature_set(&feature_set(0x0022)), Ok(0x0022));
+        assert_eq!(decode_feature_set(&feature_set(0x1022)), Err(Invalid::Unexpected));
+        let mut a = feature_set(0x0022);
+        a[2] ^= 0x01;
+        assert_eq!(decode_feature_set(&a), Err(Invalid::Crc));
     }
 }
