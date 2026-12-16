@@ -30,13 +30,15 @@ with the SHT30. Written from the datasheet (v1.0, May 2020); the hardware comes 
       datasheet's ranges), tests
 - [x] The baseline (read as CO2eq, TVOC; written as TVOC, CO2eq) and the feature set, tests
 - [x] `tower::sgp30`: the part driver over `embedded_hal::i2c::I2c`, no waiting inside
-- [ ] `examples/voc_tag.rs`: init, a `Ticker` of 1 s, eCO2 and TVOC logged, the 15 s warm-up
-      marked, the baseline logged hourly; `i2cscan` names `0x58`
+- [x] `examples/voc_tag.rs`: init, a `Ticker` of 1 s, eCO2 and TVOC logged, the 15 s warm-up
+      marked; the baseline kept in EEPROM (restored after init, saved hourly, the first after
+      12 h), as the maintainer asked (2026-12-16); `i2cscan` names `0x58`
 - [ ] `docs/firmware/modules.md`, `docs/firmware/sdk.md`
 - [ ] Tried on a VOC Tag
 
 **Done when.** `voc_tag` logs live eCO2 and TVOC on a Core Module with a VOC Tag. Out of scope:
-keeping the baseline in EEPROM across resets, the humidity compensation.
+the baseline's age (Sensirion drops one older than a week, but the Core Module has no wall
+clock), the humidity compensation.
 
 ### T43. Phase 3: firmware (GT4)
 

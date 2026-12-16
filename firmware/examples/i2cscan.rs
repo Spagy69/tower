@@ -43,6 +43,7 @@ fn usual_part(addr: u8) -> &'static str {
         0x48 => "TMP112, Climate Module or Temperature Tag",
         0x49 => "TMP112, Core Module",
         0x4D => "SC16IS740, CO2 Module",
+        0x58 => "SGP30, VOC Tag",
         0x60 => "MPL3115A2, Climate Module or Barometer Tag",
         0x64 => "ATSHA204A, Core Module",
         _ => "?",

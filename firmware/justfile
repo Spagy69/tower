@@ -161,6 +161,7 @@ examples:
     @echo strip_thermometer
     @echo strip_tilt
     @echo thermometer
+    @echo voc_tag
     @echo watchdog
 
 # The apps built at `opt-level = "z"` (cargo profile `release-z`, firmware/Cargo.toml) instead of
