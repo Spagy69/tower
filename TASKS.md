@@ -26,7 +26,7 @@ TVOC once a second, the baseline read and written, a CRC on every word. The code
 `crates/modules` (host-tested), the bus traffic to `tower::sgp30`, the timing to the caller, as
 with the SHT30. Written from the datasheet (v1.0, May 2020); the hardware comes later.
 
-- [ ] `tower_modules::sgp30`: the commands and the air quality answer (each word's CRC, the
+- [x] `tower_modules::sgp30`: the commands and the air quality answer (each word's CRC, the
       datasheet's ranges), tests
 - [ ] The baseline (read as CO2eq, TVOC; written as TVOC, CO2eq) and the feature set, tests
 - [ ] `tower::sgp30`: the part driver over `embedded_hal::i2c::I2c`, no waiting inside

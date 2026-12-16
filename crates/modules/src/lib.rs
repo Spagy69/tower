@@ -11,10 +11,13 @@
 //! - [`lp8`]: the CO2 Module's Senseair LP8: the Modbus-like frames of one measurement, the
 //!   reply's values and what its status bits mean for the reading.
 //! - [`relay`]: the Relay Module's latching relay: the expander pin patterns of its H-bridge.
+//! - [`sgp30`]: the VOC Tag's air quality sensor: its commands, the CRC of each answer word and
+//!   the datasheet's ranges.
 //!
 //! Integer only (the Cortex-M0+ has no FPU), in the units of the property tables in
 //! `tower_protocol::props`: humidity in tenths of a percent, illuminance in tenths of a lux,
-//! pressure in tenths of a hectopascal, temperature in hundredths of a degree Celsius.
+//! pressure in tenths of a hectopascal, temperature in hundredths of a degree Celsius. The
+//! SGP30's values, which have no property yet, stay in the part's own units (ppm, ppb).
 
 #![no_std]
 
@@ -23,6 +26,7 @@ pub mod lp8;
 pub mod mpl3115a2;
 pub mod opt3001;
 pub mod relay;
+pub mod sgp30;
 pub mod sht20;
 pub mod sht30;
 
